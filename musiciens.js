@@ -8,11 +8,11 @@ const basis=(d,n)=>{const a=d.clone().normalize(),b=n.clone().addScaledVector(a,
 const rot=(ax,a)=>new T.Quaternion().setFromAxisAngle(ax,a),eul=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'));
 
 /* ---------- squelette ---------- */
-class Rig{
+export class Rig{
   constructor(scene){
     this.scene=scene;scene.updateMatrixWorld(true);this.b={};this.order=[];const q=new T.Quaternion(),s=V(0,0,0);
-    scene.traverse(o=>{if(o.isBone){const k=o.name.replace(/^Bip01_?/,'').replace(/_/g,''),p=V(0,0,0),r=new T.Quaternion();o.matrixWorld.decompose(p,r,s);const pr=o.parent?.isBone?o.parent.name.replace(/^Bip01_?/,'').replace(/_/g,''):null;this.b[k]={o,k,p,r,pr,p0:o.position.clone()};this.order.push(this.b[k])}});
-    const c=this.b.Pelvis.o.parent;c.matrixWorld.decompose(this.cp=V(0,0,0),this.cq=new T.Quaternion(),s);this.D={};this.P={};this.off={};
+    scene.traverse(o=>{if(o.isBone){const k=o.name.replace(/^Bip\d\d_?/,'').replace(/_/g,''),p=V(0,0,0),r=new T.Quaternion();o.matrixWorld.decompose(p,r,s);const pr=o.parent?.isBone?o.parent.name.replace(/^Bip\d\d_?/,'').replace(/_/g,''):null;this.b[k]={o,k,p,r,pr,p0:o.position.clone()};this.order.push(this.b[k])}});
+    this.b.Pelvis.pr=null;this.order=this.order.filter(b=>{for(let o=b.o;o;o=o.parent)if(o===this.b.Pelvis.o)return true});const c=this.b.Pelvis.o.parent;c.matrixWorld.decompose(this.cp=V(0,0,0),this.cq=new T.Quaternion(),s);this.D={};this.P={};this.off={};
     for(const sd of ['L','R']){const h=this.b[sd+'Hand'].p,f1=this.b[sd+'Finger1'].p.clone().sub(h),f4=this.b[sd+'Finger4'].p.clone().sub(h),d=this.b[sd+'Finger2'].p.clone().sub(h).normalize(),n=f1.clone().cross(f4).normalize().multiplyScalar(sd==='L'?-1:1);this[sd]={d,n,ax:d.clone().cross(n).normalize(),inv:basis(d,n).invert()}}
   }
   begin(p,D){this.D={Pelvis:D};this.P={Pelvis:p};this.off={}}
@@ -190,7 +190,7 @@ export async function loadBand(renderer){
   const pm=new T.PMREMGenerator(renderer),env=pm.fromScene(new T.RoomEnvironment(),.04).texture;pm.dispose();
   const hemi=new T.HemisphereLight('#fff6ea','#6a5a50',.9),sun=new T.DirectionalLight('#fff1dc',1.35);sun.position.set(1.2,3,2.2);root.add(hemi,sun);
   let evR=null,ap=0;
-  return{root,F,env,
+  return{root,F,env,hemi,sun,
     update(dt,t,m,head){ /* head : tête du pianiste, dans le repère de root */
       if(m.ev!==evR){evR=m.ev;ap=m.pos;const by={};for(const e of m.ev||[]){if(e.pno)continue;const k=partOf(e);if(k)(by[k]??=[]).push(e)}for(const k in F)F[k].setEv?F[k].setEv(by[k]||[],m.from):F[k].ev=by[k]||[]}
       ap+=m.playing&&!m.held?dt*m.bpm/60:0;ap+=(m.pos-ap)*(Math.abs(m.pos-ap)>1.5?1:1-Math.exp(-dt*14));const mm={...m,pos:ap};

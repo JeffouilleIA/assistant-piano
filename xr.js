@@ -25,14 +25,21 @@ export async function enter(api){
   const pool=[];for(let i=0;i<10;i++){const m=new T.Mesh(gT,mats.gam);m.visible=false;m.renderOrder=3;m.rotation.x=-.25;nud.add(m);pool.push(m)}
 
   /* les mains cachent les couleurs, comme de vraies mains */
-  const occ=new T.InstancedMesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({colorWrite:false}),120);occ.frustumCulled=false;occ.renderOrder=0;occ.count=0;sc.add(occ);
+  const HOLE=new T.MeshBasicMaterial({color:0,opacity:0,transparent:true,blending:T.NoBlending});
+  const occ=new T.InstancedMesh(new T.SphereGeometry(1,10,8),HOLE,170);occ.frustumCulled=false;occ.renderOrder=0;occ.count=0;sc.add(occ);
 
   /* les musiciens, posés au sol autour du piano ; le meuble du piano les cache s'ils passent derrière */
-  rd.xr.setFoveation?.(.6);const CX=25.5*W,stage=new T.Group(),fur=new T.Mesh(new T.BoxGeometry(1.5,1.2,.46),new T.MeshBasicMaterial({colorWrite:false}));stage.matrixAutoUpdate=false;stage.visible=false;sc.add(stage);fur.renderOrder=-3;occ.renderOrder=-2;fur.position.set(CX,.6,FRONT-.17-.23);stage.add(fur);
-  const SPOT={Guitare:[CX-1.45,-.25],Basse:[CX-1.95,.75],Cordes:[CX+1.35,-.15],Batterie:[CX+2.2,1]},svm=mem('ap-mus')||{},spot=k=>svm.pos?.[k]||SPOT[k];let crewOn=svm.show!==false,crew=null,crewMsg='',edit=false,drag=null;
+  rd.xr.setFoveation?.(.6);const CX=25.5*W,stage=new T.Group(),fur=new T.Mesh(new T.BoxGeometry(1.52,1,.46),HOLE),key=new T.Mesh(new T.BoxGeometry(1.52,.16,.24),HOLE);stage.matrixAutoUpdate=false;stage.visible=false;sc.add(stage);fur.renderOrder=-3;occ.renderOrder=-2;stage.add(fur);key.renderOrder=-3;key.position.set(CX,-.083,FRONT-.07);nud.add(key);
+  const furSet=()=>{const h=svm.h||1.31;fur.scale.y=h;fur.position.set(CX,h/2,FRONT-.17-.23)};
+  const SPOT={Guitare:[CX-1.45,-.25],Basse:[CX-1.95,.75],Cordes:[CX+1.35,-.15],Batterie:[CX+2.2,1]},svm=mem('ap-mus')||{},spot=k=>svm.pos?.[k]||SPOT[k];let hall=null,hallMsg='',hallOn=!!svm.hall,hallT=0,clapT=0,far=false;
+  /* salle de concert */
+  const hallLoad=async()=>{if(hall||hallMsg==='La salle arrive…')return;hallMsg='La salle arrive…';try{const {loadHall}=await import('./salle.js');hall=await loadHall(CX);hall.root.visible=false;stage.add(hall.root);hallMsg=''}catch(e){console.warn(e);hallMsg="La salle n'a pas pu être chargée. Vérifie le Wi-Fi."}};
+  const lights=on=>{if(!crew)return;sc.environmentIntensity=on?.22:.55;crew.hemi.intensity=on?.3:.9;crew.sun.intensity=on?1.3:1.35;on?crew.sun.position.set(CX,3,-3):crew.sun.position.set(1.2,3,2.2)};
+  let crewOn=svm.show!==false,crew=null,crewMsg='',edit=false,drag=null;
+  furSet();
   const place=()=>{if(!crew)return;const m={};stage.updateMatrixWorld(true);for(const k in SPOT){const [x,z]=spot(k),o=crew.F[k].g;o.position.set(x,0,z);o.rotation.y=Math.atan2(CX-x,.55-z);const p=new T.Vector3(x,1.1,z).applyMatrix4(stage.matrix);m[k]=[p.x,p.y,p.z]}if(crewOn&&step==='go')api.space(m)};
-  const crewLoad=async()=>{if(crew||crewMsg==='Les musiciens arrivent…')return;crewMsg='Les musiciens arrivent…';try{const {loadBand}=await import('./musiciens.js');crew=await loadBand(rd);sc.environment=crew.env;sc.environmentIntensity=.55;stage.add(crew.root);crewMsg='';place()}catch(e){console.warn(e);crewMsg="Les musiciens n'ont pas pu être chargés. Vérifie le Wi-Fi."}};
-  const crewSave=()=>{svm.show=crewOn;mem('ap-mus',svm);if(crewOn){crewLoad();place()}else api.space(null)};
+  const crewLoad=async()=>{if(crew||crewMsg==='Les musiciens arrivent…')return;crewMsg='Les musiciens arrivent…';try{const {loadBand}=await import('./musiciens.js');crew=await loadBand(rd);sc.environment=crew.env;stage.add(crew.root);lights(!!hall?.root.visible);crewMsg='';place()}catch(e){console.warn(e);crewMsg="Les musiciens n'ont pas pu être chargés. Vérifie le Wi-Fi."}};
+  const crewSave=()=>{svm.show=crewOn;svm.hall=hallOn;mem('ap-mus',svm);if(crewOn){crewLoad();place()}else api.space(null)};
 
   /* tableau */
   const PW=1240,PH=620,cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const g=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
@@ -53,9 +60,11 @@ export async function enter(api){
       if(msg)text(msg,PW/2,430,34,'#ffc2ae','center',600);
       if(!A)btn(330,500,270,84,'Recommencer',()=>{step='a';pts=[];msg=''});btn(A?485:640,500,270,84,'Quitter',()=>ses.end());
     }else if(edit){
-      text('Les musiciens',PW/2,84,46,'#fbf1e4','center');text(crewMsg||(crewOn?'Vise un musicien, pince et garde les doigts serrés pour le déplacer.':'Ils sont cachés. Le son du groupe continue.'),PW/2,156,32,'#e2bfb9','center',400);
-      if(crewOn)text('Pousse ou tire la main pour l\'éloigner ou le rapprocher.',PW/2,204,30,'#e2bfb9','center',400);
-      btn(60,270,550,96,crewOn?'Cacher les musiciens':'Montrer les musiciens',()=>{crewOn=!crewOn;crewSave()});btn(630,270,550,96,'Remettre à leur place',()=>{delete svm.pos;crewSave()});btn(345,430,550,96,'C\'est bon',()=>{edit=false;drag=null},1);
+      text('La scène',PW/2,78,44,'#fbf1e4','center');text(hallMsg||crewMsg||(crewOn?'Pour déplacer un musicien : vise-le, pince, garde les doigts serrés et bouge la main.':'Les musiciens sont cachés. Le son du groupe continue.'),PW/2,134,30,'#e2bfb9','center',400,undefined,1140);
+      btn(60,176,1120,96,hallOn?'Revenir dans ma pièce':'Aller dans la salle de concert',()=>{hallOn=!hallOn;if(hallOn)hallLoad();crewSave()},1);
+      btn(60,292,550,88,crewOn?'Cacher les musiciens':'Montrer les musiciens',()=>{crewOn=!crewOn;crewSave()});btn(630,292,550,88,'Musiciens à leur place',()=>{delete svm.pos;crewSave()});
+      text('Découpe du piano : '+Math.round((svm.h||1.31)*100)+' cm',60,452,30,'#e2bfb9','left',400);for(const [x,t,d] of [[630,'Plus bas',-.02],[910,'Plus haut',.02]])btn(x,400,270,84,t,()=>{svm.h=Math.max(.9,Math.min(1.6,(svm.h||1.31)+d));furSet();crewSave()});
+      btn(345,508,550,88,'C\'est bon',()=>{edit=false;drag=null},1);
     }else if(fine){
       text('Ajuster le calage',PW/2,84,46,'#fbf1e4','center');text('Chaque appui déplace les couleurs de 2 millimètres.',PW/2,146,32,'#e2bfb9','center',400);
       const mv=(x,y,z)=>()=>{nud.position.x+=x;nud.position.y+=y;nud.position.z+=z;savePose()};
@@ -68,7 +77,7 @@ export async function enter(api){
       if(v.next.length){text('Ensuite',760,210,28,'#e2bfb9','left',400);v.next.forEach((n,i)=>text(n,760,268+i*(i?52:0)+(i?8:0),i?38:58,i?'#e2bfb9':'#fbf1e4','left',600,undefined,420))}
       if(v.cue){for(let i=0;i<4;i++){g.beginPath();g.arc(76+i*46,444,15,0,7);g.strokeStyle='#fbf1e4';g.lineWidth=4;g.stroke();const w=v.dots==='wait';if(w||v.dots===0||i>=v.dots){g.fillStyle=w?'#ff6a45':'#fbf1e4';g.fill()}}text(v.cue,272,456,34,'#fbf1e4','left',600)}
       else if(v.prop)text('En bleu : une idée de mélodie, pas l\'air de la chanson.',64,456,28,'#b3deff','left',400,undefined,900);
-      const on=v.mode;btn(36,506,300,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=346;for(const [t,f,w] of [['Écouter',()=>api.demo(),180],['Début',()=>api.again(),134],['Musiciens',()=>{edit=true;if(crewOn)crewLoad()},206],['Calage',()=>{fine=true},156],['Quitter',()=>ses.end(),152]]){btn(x,506,w,84,t,f);x+=w+6}
+      const on=v.mode;btn(36,506,300,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=346;for(const [t,f,w] of [['Écouter',()=>api.demo(),180],['Début',()=>api.again(),134],['Scène',()=>{edit=true;if(crewOn)crewLoad()},206],['Calage',()=>{fine=true},156],['Quitter',()=>ses.end(),152]]){btn(x,506,w,84,t,f);x+=w+6}
       g.fillStyle='#ffffff22';g.fillRect(36,602,PW-72,6);g.fillStyle='#ff6a45';g.fillRect(36,602,(PW-72)*v.frac,6);
     }
     tex.needsUpdate=true}
@@ -108,13 +117,18 @@ export async function enter(api){
     if(step!=='go'&&pan.parent!==sc){pan.getWorldPosition(v3);pan.getWorldQuaternion(Q0);sc.add(pan);pan.position.copy(v3);pan.quaternion.copy(Q0)}
     /* mains */
     let c=0;tip.left=tip.right=null;
-    for(const s of ses.inputSources){if(!s.hand)continue;let prev=null,pr=0,i=0;for(const j of s.hand.values()){const p=fr.getJointPose?.(j,ref());if(!p){prev=null;i++;continue}const q=p.transform.position,r=Math.max(.007,(p.radius||.008)*1.08);if(c<119){occ.setMatrixAt(c++,M.compose(v3.set(q.x,q.y,q.z),Q0.identity(),S.setScalar(r)));if(prev&&![5,10,15,20].includes(i)&&c<119)occ.setMatrixAt(c++,M.compose(v3.set((q.x+prev.x)/2,(q.y+prev.y)/2,(q.z+prev.z)/2),Q0,S.setScalar((r+pr)/2)))}prev=q;pr=r;i++}
+    for(const s of ses.inputSources){if(!s.hand)continue;let prev=null,pr=0,i=0;for(const j of s.hand.values()){const p=fr.getJointPose?.(j,ref());if(!p){prev=null;i++;continue}const q=p.transform.position,r=Math.max(.007,(p.radius||.008)*1.08);if(c<140){occ.setMatrixAt(c++,M.compose(v3.set(q.x,q.y,q.z),Q0.identity(),S.setScalar(r)));if(prev&&![5,10,15,20].includes(i)&&c<140)occ.setMatrixAt(c++,M.compose(v3.set((q.x+prev.x)/2,(q.y+prev.y)/2,(q.z+prev.z)/2),Q0,S.setScalar((r+pr)/2)))}prev=q;pr=r;i++}
+      /* avant-bras : il prolonge le poignet, à l'opposé des doigts */
+      const wr=fr.getJointPose?.(s.hand.get('wrist'),ref());if(wr){const q=wr.transform,z=new T.Vector3(0,0,1).applyQuaternion(new T.Quaternion().copy(q.orientation));for(let n=1;n<=13&&c<169;n++)occ.setMatrixAt(c++,M.compose(v3.copy(q.position).addScaledVector(z,n*.024),Q0.identity(),S.setScalar(.034+n*.0016)))}
       const it=fr.getJointPose?.(s.hand.get('index-finger-tip'),ref());if(it&&s.handedness!=='none')tip[s.handedness]=new T.Vector3().copy(it.transform.position)}
     occ.count=c;occ.instanceMatrix.needsUpdate=true;
     if(anchor&&step==='go'){const p=fr.getPose(anchor.a.anchorSpace,ref());if(p){kb.matrix.fromArray(p.transform.matrix);kb.matrixWorldNeedsUpdate=true;if(pan.parent!==nud||!kb.visible)setPanel()}}
     if(wantAnchor)mkAnchor(fr);
     /* musiciens */
     stage.visible=step==='go'&&kb.visible;if(stage.visible){stage.matrix.copy(kb.matrix);stage.matrix.elements[13]=0;stage.matrixWorldNeedsUpdate=true;if(crewOn&&!crew&&!crewMsg)crewLoad();
+      /* la salle : elle s'efface si le pianiste s'éloigne du clavier, pour qu'il voie sa vraie pièce */
+      if(hallOn&&!hall&&!hallMsg)hallLoad();if(hall){const hp=vp&&new T.Vector3().copy(vp.transform.position).applyMatrix4(stage.matrix.clone().invert()),q=hp?Math.hypot(hp.x-CX,hp.z-.55):0;far=q>(far?1:1.25);const vis=hallOn&&!far;if(vis!==hall.root.visible){hall.root.visible=vis;lights(vis);api.hall(vis);if(vis&&!hallT){hallT=1;clapT=t+3800;api.clap()}}
+        if(vis){const v=api.view();hall.update(Math.min(.05,(t-t0)/1000),t/1000,api.music(),{sec:v.sec,over:v.over,clap:t<clapT})}}
       if(crew){if(!placed2||tk%90===0){place();placed2=true}const c=api.cast();crew.root.visible=crewOn;for(const k in c)crew.F[k].g.visible=crewOn&&c[k];
         if(drag){const r=rayOf(fr,drag.src);if(r){const s=Math.max(.6,Math.min(7,drag.s+r.o.clone().sub(drag.o0).dot(drag.d0)*5)),p=r.o.clone().addScaledVector(r.d,s).add(drag.off).setY(0).applyMatrix4(stage.matrix.clone().invert());(svm.pos??={})[drag.k]=[p.x,p.z];place()}}
         if(crewOn){const dt=Math.min(.05,(t-t0)/1000);let hd=null;if(vp){hd=new T.Vector3().copy(vp.transform.position);const L=api.ctx().listener,f=new T.Vector3(0,0,-1).transformDirection(new T.Matrix4().fromArray(vp.transform.matrix));if(L.positionX){L.positionX.value=hd.x;L.positionY.value=hd.y;L.positionZ.value=hd.z;L.forwardX.value=f.x;L.forwardY.value=f.y;L.forwardZ.value=f.z}hd.applyMatrix4(stage.matrix.clone().invert())}crew.update(dt,t/1000,api.music(),hd)}}}
@@ -130,8 +144,8 @@ export async function enter(api){
       for(let n=21;n<=108;n++){const q=m.get(n),h=api.held(n),p=plates[n];p.visible=!!(q||h);if(p.visible)p.material=mats[h?'held':q.c];
         if(q&&q.c!=='gam'&&k<pool.length){const g2=pool[k++];g2.visible=true;g2.material=tagMat(api.name(n)+(q.x?' ×2':''),q.c);const first=q.c==='m0'||q.c==='chord';g2.scale.setScalar(first?1.2:q.c==='opt'?.85:.95);g2.position.set(keyX(n),isB(n)?.072:.036,FRONT-.15);g2.renderOrder=first?4:3}}
       for(;k<pool.length;k++)pool[k].visible=false}
-    if(tk++%4===0){const v=JSON.stringify([api.view(),step,fine,msg,hot,edit,crewOn,crewMsg]);if(v!==sig){sig=v;draw()}}
+    if(tk++%4===0){const v=JSON.stringify([api.view(),step,fine,msg,hot,edit,crewOn,crewMsg,hallOn,hallMsg,svm.h]);if(v!==sig){sig=v;draw()}}
     rd.render(sc,cam)});
-  const dbg=globalThis.__xr={kb,nud,pan,plates,pool,regs:()=>regs,step:()=>step,press:t=>press(regs.find(r=>r.id.startsWith(t))),scene:sc,rd,capture,stage,crew:()=>crew,cam};
-  await new Promise(y=>ses.addEventListener('end',()=>{api.space(null);rd.setAnimationLoop(null);rd.dispose();globalThis.__xr=null;y()},{once:true}));
+  const dbg=globalThis.__xr={kb,nud,pan,plates,pool,regs:()=>regs,step:()=>step,press:t=>press(regs.find(r=>r.id.startsWith(t))),scene:sc,rd,capture,stage,crew:()=>crew,hall:()=>hall,cam};
+  await new Promise(y=>ses.addEventListener('end',()=>{api.space(null);api.hall(false);rd.setAnimationLoop(null);rd.dispose();globalThis.__xr=null;y()},{once:true}));
 }

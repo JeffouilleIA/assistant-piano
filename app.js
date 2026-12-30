@@ -376,6 +376,8 @@ function leftOk(x,t){
   const have=new Set([...struck.filter(s=>t-s.t<4000).map(s=>s.n),...held.keys()].filter(n=>opt.zone==='all'||n<=SPLIT).map(mod));
   return Q[x.c.q].slice(0,3).every(i=>have.has(mod(x.c.r+i)))&&(x.c.b==null||have.has(x.c.b))}
 function stop(){runs++;if(fol){clearInterval(fol.timer);fol=null}demo=null;mode=null;cue=null;got={};beatUI();synth?.hush();hush();$('play').textContent='Jouer avec le groupe';$('listenall').textContent='Écouter';mi=mel.findIndex(m=>m.ci>=at);if(mi<0)mi=Math.max(0,mel.length-1);okL=false}
+/* résonance de la salle de concert */
+let hallV=null;function setHall(on){try{const a=ctx(),b=room();if(!hallV){if(!on)return;const R=a.sampleRate,L=R*2.8|0,ir=a.createBuffer(2,L,R);for(let c=0;c<2;c++){const x=ir.getChannelData(c);let y=0;for(let i=R*.018|0;i<L;i++){const t=i/R;y+=((Math.random()*2-1)-y)*(.55-.4*Math.min(1,t/2));x[i]=y*Math.exp(-t*2.3)}}const v=a.createConvolver();v.buffer=ir;hallV=a.createGain();hallV.gain.value=0;b.connect(v).connect(hallV).connect(a.destination)}hallV.gain.setTargetAtTime(on?.55:0,a.currentTime,.4)}catch{}}
 function clap(){try{const a=ctx(),D=4.5,b=a.createBuffer(1,a.sampleRate*D,a.sampleRate),x=b.getChannelData(0);
   for(let i=0;i<900;i++){const p=Math.random()**.8*(D-.1),s=p*a.sampleRate|0,am=.35*Math.sin(Math.PI*Math.min(1,(p+.4)/D))*Math.random();for(let j=0;j<500;j++)x[s+j]+=(Math.random()*2-1)*am*Math.exp(-j/90)}
   const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();f.type='bandpass';f.frequency.value=1500;f.Q.value=.6;g.gain.value=.5;s.buffer=b;s.connect(f).connect(g).connect(a.destination);s.start()}catch{}}
@@ -630,7 +632,7 @@ const api={colors:()=>colors(21,108).m,rev:()=>rev,isB,held:n=>held.has(n)||auto
   /* pour les musiciens : notes, position dans le morceau, pupitres présents */
   music:()=>fol?{playing:true,ev:fol.ev,from:fol.from,pos:fol.pos,held:fol.held&&fol.hold>.25,bpm:fol.speed}:{playing:false,ev:NOEV,from:0,pos:0,held:false,bpm:90},
   cast:()=>{const c={Batterie:false,Basse:false,Guitare:false,Cordes:false};if(free)return c;const {real,gen}=players();for(const w of gen)c[w]=!muted(w);for(const k of real){const p=partOf({drum:k.drum,prog:k.prog,who:k.name});if(p&&!muted(k.name))c[p]=true}return c},
-  space:setSpace,
+  space:setSpace,clap,hall:setHall,
   song:d=>{const l=[...list().map(s=>s.id),'libre'],i=l.indexOf(free?'libre':song.id);pick(l[(i+d+l.length)%l.length])},stop:()=>{stop();paint()}};
 $('ar').onclick=async()=>{$('ar').disabled=true;$('lks').textContent='Ouverture de la réalité augmentée…';try{const {enter}=await import('./xr.js');await enter(api);$('lks').textContent=''}catch(e){console.warn(e);$('lks').textContent="La réalité augmentée n'a pas pu s'ouvrir. ("+(e.message||e.name)+')'}$('ar').disabled=false};
 navigator.xr?.isSessionSupported('immersive-ar').then(ok=>{if(ok){$('ar').hidden=false;$('onq').hidden=false;$('casque').open=true}}).catch(()=>{});
