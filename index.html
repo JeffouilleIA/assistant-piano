@@ -71,10 +71,10 @@ h1{font-size:20px;margin:0}
 .k.held{box-shadow:inset 0 -34px 0 #7a1fa8;color:#fff}
 body.narrow #songs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}body.narrow #songs button{flex:none}body.narrow #listen{display:none}body.narrow #where{margin-top:12px}body.narrow #heard{margin:0}
 body.narrow #kwrap{overflow:hidden;padding:12px 8px}body.narrow #keys{min-width:0;height:316px}body.narrow .wh{height:calc(50% - 4px)}body.narrow .bl{height:31%}
-#tools{padding-block:10px 0}#tools details{border-top:1px solid #ffffff24}#tools p{max-width:70ch;margin:6px 0 12px}#mus{gap:4px 20px}#mus label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}#mus input{width:20px;height:20px;accent-color:var(--chord)}
+#tools{padding-block:10px 0}#tools details{border-top:1px solid #ffffff24}#tools p{max-width:70ch;margin:6px 0 12px}#mus{gap:4px 20px}#mus label,.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}#mus input,.chk input{flex:none;width:20px;height:20px;accent-color:var(--chord)}
 .opts{align-items:end;gap:14px;margin:6px 0 16px}.opts label{display:grid;gap:4px;font-size:15px;color:var(--soft)}.opts select{color:var(--ivory);max-width:100%}.opts input{height:44px;accent-color:var(--chord)}
 #file{position:absolute;opacity:0;width:1px;height:1px}.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;cursor:pointer}#file:focus-visible+*,.btn:focus-within{outline:3px solid var(--pass)}
-#codei{width:130px;min-height:44px;padding:8px 12px;font-size:20px;letter-spacing:2px;border:1px solid #ffffff50;border-radius:8px;background:var(--deep)}#codeb{font-size:22px}#lks,#imp{min-height:24px}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#codei{width:130px;min-height:44px;padding:8px 12px;font-size:20px;letter-spacing:2px;border:1px solid #ffffff50;border-radius:8px;background:var(--deep)}#codeb{font-size:22px}#imp{white-space:pre-line}#lks,#imp{min-height:24px}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #lab{margin-top:10px;gap:6px 22px;font-size:15px}
 #lab i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:-2px}
 </style>
@@ -89,13 +89,16 @@ header .w{padding-block:0;flex-wrap:nowrap}header{padding-block:4px}h1{display:n
 #kwrap{padding:4px 0}#keys{height:112px}.linked header{display:none}}
 </style>
 <div id="kwrap"><div id="keys"></div></div>
-<div class="w"><div class="row" id="lab"><span><i style="background:var(--chord)"></i>Main gauche, en octave</span><span><i style="background:var(--opt)"></i>Quinte, si tu veux</span><span id="lm"><i style="background:linear-gradient(90deg,var(--m0) 25%,var(--m1) 25% 50%,var(--m2) 50% 75%,var(--m3) 75%);width:44px"></i><span id="l1"></span></span><span><i style="background:var(--gam)"></i>Notes de la gamme</span><span><i style="background:#7a1fa8"></i>Notes jouées</span></div></div>
+<div class="w"><div class="row" id="lab"><span><i style="background:var(--chord)"></i>Main gauche, en octave</span><span><i style="background:var(--opt)"></i>Quinte, si tu veux</span><span id="lm"><i style="background:linear-gradient(90deg,var(--m0) 25%,var(--m1) 25% 50%,var(--m2) 50% 75%,var(--m3) 75%);width:44px"></i><span id="l1"></span></span><span><i style="background:var(--gam)"></i>Notes de la gamme</span><span><i style="background:#7a1fa8"></i>Notes jouées</span></div><p id="nomel">Pas de mélodie pour ce morceau : ajoute le PDF de la voix pour la voir en bleu. En attendant, seule la gamme est montrée.</p></div>
 <div class="w" id="tools">
 <details id="part0"><summary>Ajouter une partition</summary>
 <p>Fichier Guitar Pro (.gp, .gpx, .gp5…), MusicXML ou MIDI : tous les instruments sont repris. PDF de tablature d'Ultimate Guitar : la partie affichée est reprise et posée sur le morceau du même nom.</p>
 <label class="btn main" for="file">Choisir un fichier</label><input id="file" type="file" multiple accept=".gp,.gp3,.gp4,.gp5,.gpx,.gtp,.musicxml,.mxl,.xml,.mid,.midi,.pdf,application/pdf,audio/midi,application/octet-stream">
 <p id="imp" role="status"></p></details>
 <details id="groupe" open><summary>Le groupe</summary><div class="row" id="mus"></div>
+<p id="nomus">Aucun instrument pour ce morceau. Ajoute le PDF d'un instrument, ou active l'accompagnement automatique.</p>
+<div class="row"><label class="chk"><input type="checkbox" id="auto"> Compléter avec un accompagnement automatique (notes qui ne sont pas dans la partition)</label></div>
+<div id="kindb"><p>Un PDF ne dit pas quel instrument il contient. Corrige ici si besoin :</p><div class="row opts" id="kinds"></div></div>
 <div class="row opts"><label>Quand j'hésite, le groupe<select id="att"><option value="chord">m'attend à chaque accord</option><option value="note">m'attend à chaque note de mélodie</option><option value="fixe">garde son tempo</option></select></label>
 <label>Volume du groupe<input id="vol" type="range" min="0" max="1.4" step="0.05"></label>
 <label id="mell">Mélodie prise sur<select id="mels"></select></label><button id="rmpack">Retirer la partition</button></div></details>

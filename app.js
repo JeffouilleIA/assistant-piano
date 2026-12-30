@@ -252,13 +252,12 @@ function build(){
   song.secs.forEach((s,si)=>{const cs=s.l.flat().map(c=>shift(c,tr)),k=keyOf(cs);
     s.l.forEach((l,li)=>l.forEach(c0=>{const c=shift(c0,tr),v=voice(c,pv);pv=opt.pos==='oct'?null:v.length>pcs(c).length?v.slice(1):v;if(c0.t!=null)t=c0.t;o.push({c,k,v,si,li,s:s.n,t});t+=c.d}))});
   flat=o;song.end=t;song.sig=pk?.sig||(song.m&&o.every(x=>x.c.d%3===0)?3:4);
-  let prop=false,q=[];
+  let q=[];
   if(pk&&pk.mel>=0&&pk.tracks[pk.mel])q=mono(pk.tracks[pk.mel].ev).map(e=>({n:e[2]+tr,t:e[0],d:e[1]}));
   else if(song.m){t=0;for(const w of song.m.trim().split(/\s+/)){const [,l,o8,d]=w.match(/([A-G])(\d):([\d.]+)/);q.push({n:12*(+o8+1)+PC[l.toLowerCase()]+song.up+tr,t,d:+d});t+=+d}}
-  else{q=idea();prop=true}
   /* la mélodie est placée à droite du clavier, par octaves entières */
-  if(q.length&&!prop){const z=q.map(m=>m.n).sort((a,b)=>a-b),lo=z[z.length*.06|0],hi=z.at(-1);let u=0;while(lo+u<R0-1)u+=12;while(lo+u>=R0+14&&hi+u>93)u-=12;q.forEach(m=>m.n+=u)}
-  mel=q.map(m=>({...m,ci:Math.max(0,flat.findLastIndex(x=>x.t<=m.t+.001))}));mel.prop=prop;
+  if(q.length){const z=q.map(m=>m.n).sort((a,b)=>a-b),lo=z[z.length*.06|0],hi=z.at(-1);let u=0;while(lo+u<R0-1)u+=12;while(lo+u>=R0+14&&hi+u>93)u-=12;q.forEach(m=>m.n+=u)}
+  mel=q.map(m=>({...m,ci:Math.max(0,flat.findLastIndex(x=>x.t<=m.t+.001))}));
   if(mi>=mel.length)mi=0;
 }
 /* sections et lignes d'un morceau importé */
@@ -268,17 +267,6 @@ function packSecs(p){
     const i=Math.max(0,S.findLastIndex(s=>s[0]<=t+.01)),bi=x=>p.bars?p.bars.findLastIndex(b=>b<=x+.01):Math.floor(x/p.sig+.001),b=Math.floor((bi(t)-bi(S[i][0]))/4);if(!secs[i]){secs[i]={n:S[i][1],l:[]};lb=-1}
     if(b!==lb||line.length>=8){line=[];secs[i].l.push(line);lb=b}line.push({...c,t,d})}
   return secs.filter(Boolean);
-}
-/* une idée de mélodie sur les accords, quand le morceau n'en a pas : ce n'est pas l'air de la chanson */
-function idea(){
-  let h=7;for(const c of song.id)h=h*31+c.charCodeAt(0)|0;const rnd=()=>{h=Math.imul(h^h>>>15,2246822519)+0x9e3779b9|0;return((h^h>>>13)>>>0)/4294967296};
-  const pat={4:[[1.5,.5,2],[2,1,1],[1,1,2],[3,1],[1.5,1.5,1]],3:[[2,1],[1,1,1],[3]],2:[[2],[1,1],[1.5,.5]]},pick={};let p=R0+9;const o=[];
-  flat.forEach((x,i)=>{const t=pcs(x.c),sc=scale(x),end=i===flat.length-1;
-    for(let k=0;k<x.c.d-.01;k+=4){const L=Math.min(4,x.c.d-k),K=L>=4?4:L>=3?3:2,key=K+'_'+i%4,P=end?[L]:K===2&&L<2?[L]:pick[key]??=pat[K][rnd()*pat[K].length|0];let a=0;
-      for(const d of P){const ch=a===0||a===2,set=ch?t:sc;let c=[];for(let n=R0+2;n<=R0+19;n++)if(set.includes(mod(n))&&n!==p&&Math.abs(n-p)<=(ch?5:4))c.push(n);
-        if(end)c=c.filter(n=>mod(n)===x.c.r).concat(c);const n=end?c[0]:c.length?c.sort((u,v)=>Math.abs(u-p)-Math.abs(v-p)+(Math.abs(u-R0-10)-Math.abs(v-R0-10))*.35)[Math.min(c.length-1,rnd()*2.4|0)]:p;
-        o.push({n,t:x.t+k+a,d:d*.96});p=n;a+=d}}});
-  return o;
 }
 /* gamme de la section, ajustée aux notes de l'accord */
 function scale(x){const t=pcs(x.c),sc=MAJ.map(i=>mod(i+x.k)),odd=t.filter(p=>!sc.includes(p));return [...sc.filter(p=>t.includes(p)||!odd.some(o=>mod(o-p)===1||mod(p-o)===1)),...odd]}
@@ -356,6 +344,7 @@ function players(){
   const have=new Set(),real=(song.pack?.tracks||[]).filter((k,i)=>i!==song.pack.mel);
   for(const k of real){if(k.drum)have.add('Batterie');else if(k.prog>=32&&k.prog<40||/bass/i.test(k.name))have.add('Basse');else if(k.prog>=40&&k.prog<56)have.add('Cordes');else if(k.prog>=24&&k.prog<32)have.add('Guitare')}
   if(real.length>=3){have.add('Cordes');have.add('Guitare')}
+  if(!opt.auto)for(const w of ['Batterie','Basse','Guitare','Cordes'])have.add(w); /* rien n'est ajouté à la partition sans demande */
   return {real,have,gen:['Batterie','Basse','Guitare','Cordes'].filter(w=>!have.has(w))}}
 function score(){
   const {real,have}=players(),S=[];flat.forEach(x=>{if(S.at(-1)?.i!==x.si)S.push({i:x.si,t:x.t,n:x.s})});
@@ -368,8 +357,9 @@ async function start(m='band'){
   if(live&&!synth)say('Le groupe s\'installe…');
   try{if(live)await sounds()}catch{say("Les sons du groupe n'ont pas pu être chargés. Vérifie la connexion internet, puis réessaie.");return}
   if(me!==runs)return;if(live&&!$('help').hidden)say('');
-  const from=flat[at].t,ev=live?score():[],wait=live&&opt.att!=='fixe'&&hasKeys();
+  const from=flat[at].t,ev=live?score():[],mute0=live&&!ev.some(e=>!muted(e.who)),wait=live&&opt.att!=='fixe'&&hasKeys();
   if(live&&opt.att!=='fixe'&&!wait)say("Aucun piano n'est relié : le groupe garde son tempo. Relie le piano, ou joue sur le clavier à l'écran, pour qu'il t'attende."),setTimeout(()=>{if($('helpt').textContent.startsWith('Aucun piano'))say('')},6000);
+  if(mute0)say("Aucun instrument à jouer : ce morceau n'a pas encore de partition pour le groupe. Ajoute le PDF d'un instrument, ou active l'accompagnement automatique dans « Le groupe ».");
   const byMe=live?opt.part:'';
   if(byMe!=='l'&&byMe!=='b')flat.forEach(x=>hand(x).forEach(e=>ev.push({...e,pno:1})));
   if(byMe!=='r'&&byMe!=='b')mel.forEach((q,i)=>ev.push({n:q.n,t:q.t,d:q.d*.97,v:.72,mi:i,pno:1}));
@@ -378,13 +368,13 @@ async function start(m='band'){
   /* ce que le groupe attend du pianiste */
   const ck=new Map(),need=(t,k)=>{const c=[...ck.values()].find(c=>Math.abs(c.t-t)<.02)||{t};ck.set(c.t,Object.assign(c,k))};
   if(opt.part!=='r')flat.forEach((x,i)=>need(x.t,{ch:i,same:i>0&&bassOf(flat[i-1].c)===bassOf(x.c)}));
-  if(opt.part==='r'||opt.part==='b'&&opt.att==='note')mel.forEach((q,i)=>{if(mel.prop)return;if(opt.att==='note'||q.ci!==mel[i-1]?.ci)need(q.t,{m:i,same:mel[i-1]&&mod(mel[i-1].n)===mod(q.n)})});
+  if(opt.part==='r'||opt.part==='b'&&opt.att==='note')mel.forEach((q,i)=>{if(opt.att==='note'||q.ci!==mel[i-1]?.ci)need(q.t,{m:i,same:mel[i-1]&&mod(mel[i-1].n)===mod(q.n)})});
   if(!ck.size)flat.forEach((x,i)=>need(x.t,{ch:i}));
   mode=m;demo=true;cue=null;$('play').textContent=live?'Arrêter':'Jouer avec le groupe';$('listenall').textContent=live?'Écouter':'Arrêter';
   fol=new Follower({ev,checks:[...ck.values()].sort((a,b)=>a.t-b.t),from,end:song.end,bpm:bpmAt,rate:+opt.vit,wait,count:live?4:0,
     fire:(e,dl,d)=>{if(e.pno){later(()=>{if(e.mi!=null)mi=e.mi;sound(e.n,e.v,d*1000);lum=Math.min(1,lum+e.v*.12);paintKeys()},dl*1000)}else if(!muted(e.who)){synth.play(e.prog,e.drum,e.n,e.v,ctx().currentTime+dl,Math.min(8,d),chan(e.who,partOf(e)));if(e.drum&&e.n===36)lum=Math.min(1,lum+.08)}},
     onclick:dl=>live&&synth.play(0,true,37,.7,ctx().currentTime+dl,.1,band),
-    onhold:()=>live&&!muted('Batterie')&&synth.play(0,true,42,.2,ctx().currentTime,.1,chan('Batterie','Batterie')),
+    onhold:()=>live&&!muted('Batterie')&&(opt.auto||song.pack?.tracks.some(k=>k.drum&&!muted(k.name)))&&synth.play(0,true,42,.2,ctx().currentTime,.1,chan('Batterie','Batterie')),
     ontick:p=>tick(p),
     onend:()=>{const l=live;stop();over=true;at=flat.length-1;lum=1;clap();paint()}});
   const F=fol;F.timer=setInterval(()=>F.step(performance.now()),12);paint();
@@ -456,7 +446,7 @@ function noteOn(n,v){
   lum=Math.min(1,lum+v*.22);
   if(fol&&mode==='band'&&!over)bandNote(n,t);
   if(!free&&!over&&!demo){
-    if(mel.length&&!mel.prop&&opt.part!=='l'&&opt.droite==='mel')turn(n,t);
+    if(mel.length&&opt.part!=='l'&&opt.droite==='mel')turn(n,t);
     else{if(n>SPLIT)for(let j=mi;j<Math.min(mel.length,mi+3);j++)if(mel[j].ci<=at&&mod(mel[j].n)===mod(n)){mi=Math.min(j+1,mel.length-1);break}
       if(opt.zone==='all'||n<=SPLIT){struck.push({n,t});check(t)}}
   }
@@ -473,7 +463,7 @@ function turn(n,t){ /* mélodie attendue note par note, avec l'accord si on joue
   okM=okL=false;struck=[];mi++;
   if(mi>=mel.length)go(flat.length,true);else if(mel[mi].ci!==at){at=mel[mi].ci;paint()}
 }
-function follows(x){if(mel.prop)return;hush();mel.filter(m=>flat[m.ci]===x).forEach(m=>later(()=>{sound(m.n,.72,m.d*beat()*.97);paintKeys()},(m.t-x.t)*beat()))}
+function follows(x){hush();mel.filter(m=>flat[m.ci]===x).forEach(m=>later(()=>{sound(m.n,.72,m.d*beat()*.97);paintKeys()},(m.t-x.t)*beat()))}
 function check(t){
   const x=flat[at];if(!x)return;
   if(opt.pos==='oct'){if(t-advAt>180&&leftOk(x,t)){go(at+1,true);follows(x)}return}
@@ -519,14 +509,21 @@ function grid(){
 }
 function refresh(){
   $('partl').hidden=free;if(!free){build();at=Math.min(at,flat.length-1);mi=Math.max(0,mel.findIndex(m=>m.ci>=at));grid();musicians()}
-  $('l1').textContent=mel.prop?'Idée de mélodie : la prochaine note est la plus foncée':'Mélodie : la prochaine note est la plus foncée';$('lm').hidden=free||opt.droite!=='mel';
+  $('l1').textContent='Mélodie : la prochaine note est la plus foncée';$('lm').hidden=free||opt.droite!=='mel'||!mel.length;$('nomel').hidden=free||!!mel.length;
   $('tr').textContent=(tr>0?'+':'')+tr;paint()}
 /* musiciens du morceau */
+/* un PDF ne dit pas quel instrument il contient : on peut le corriger ici */
+const INS={Voix:53,Piano:0,Guitare:25,'Guitare électrique':27,Rythmique:28,Basse:33,Cordes:48,Violon:40,Cuivres:61,Saxophone:65,Synthé:81,Orgue:16};
+const free1=(ts,n,me)=>{let k=n,i=2;while(ts.some(x=>x!==me&&x.name===k))k=n+' '+i++;return k};
 function musicians(){
-  const {real,gen}=players(),pk=song.pack,box=$('mus');box.replaceChildren();
-  for(const w of [...real.map(k=>k.name),...gen]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!muted(w);c.onchange=()=>{opt.mute[mkey(w)]=!c.checked;store.opt=opt;save();if(gains[w])chan(w)};l.append(c,' '+w);box.append(l)}
-  $('mell').hidden=!pk;$('mels').replaceChildren(...(pk?[[-1,song.m?'Mélodie de la page':'Aucune, propose une idée'],...pk.tracks.map((k,i)=>[i,k.name]).filter(([i])=>!pk.tracks[i].drum)]:[]).map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));if(pk)$('mels').value=pk.mel;
-  $('rmpack').hidden=!pk;$('ed').hidden=!!song.own;
+  const {real,gen}=players(),pk=song.pack,box=$('mus');box.replaceChildren();$('kinds').replaceChildren();
+  const kind=k=>{if(!k.pdf)return;const l=document.createElement('label'),e=document.createElement('select');l.append(k.name+(pk.tracks[pk.mel]===k?' (mélodie)':''),e);for(const n in INS){const o=document.createElement('option');o.textContent=n;e.append(o)}e.value=Object.keys(INS).filter(n=>k.name===n||k.name.startsWith(n+' ')).sort((a,b)=>b.length-a.length)[0]||'Voix';
+    e.onchange=async()=>{stop();k.prog=INS[e.value];k.name=free1(pk.tracks,e.value,k);const i=pk.tracks.indexOf(k);if(e.value==='Voix')pk.mel=i;else if(pk.mel===i)pk.mel=-1;await keep(pk);refresh();link.song(pk)};$('kinds').append(l)};
+  for(const w of [...real.map(k=>k.name),...gen]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!muted(w);c.onchange=()=>{opt.mute[mkey(w)]=!c.checked;store.opt=opt;save();if(gains[w])chan(w)};l.append(c,' '+w);box.append(l);const tk=real.find(k=>k.name===w);if(tk)kind(tk)}
+  if(pk&&pk.mel>=0&&pk.tracks[pk.mel])kind(pk.tracks[pk.mel]);
+  $('auto').checked=!!opt.auto;$('nomus').hidden=!!(real.length||gen.length);
+  $('mell').hidden=!pk;$('mels').replaceChildren(...(pk?[[-1,song.m?'Mélodie de la page':'Aucune'],...pk.tracks.map((k,i)=>[i,k.name]).filter(([i])=>!pk.tracks[i].drum)]:[]).map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));if(pk)$('mels').value=pk.mel;
+  $('kindb').hidden=!$('kinds').children.length;$('rmpack').hidden=!pk;$('ed').hidden=!!song.own;
 }
 function pick(id){
   stop();
@@ -628,27 +625,32 @@ const drop=async id=>{delete packs[id];try{await dbDo('readwrite',s=>s.delete(id
 const flatName=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const note=t=>{$('imp').textContent=t};
 async function bring(files){
+  const done=[],dup=[];
   for(const f of files){note('Lecture de '+f.name+'…');
-    try{const p=await readScore(f.name,await f.arrayBuffer()),nmz=flatName(p.t+' '+f.name),all=list(),twin=all.find(s=>flatName(s.t).length>3&&nmz.includes(flatName(s.t)));
+    try{const p=await readScore(f.name,await f.arrayBuffer());if(p.pdf)p.tracks[0].pdf=true;const nmz=flatName(p.t+' '+f.name),all=list(),twin=all.find(s=>flatName(s.t).length>3&&nmz.includes(flatName(s.t)));
       let id,msg;
-      const own1=twin&&packs[twin.id]?.own&&packs[twin.id].tracks.length===1&&packs[twin.id].tracks[0].name===p.tracks[0].name;
+      const own1=twin&&packs[twin.id]?.own&&packs[twin.id].tracks.length===1&&JSON.stringify(packs[twin.id].tracks[0].ev)===JSON.stringify(p.tracks[0].ev);
       if(p.solo||p.pdf&&twin&&!own1){ /* une seule voix, sans accords : on la pose sur un morceau existant */
         const tg=twin||(song&&!free&&!song.own&&confirm('Ce PDF contient une seule partie, sans les accords. La poser sur « '+song.t+' » ?')?song:null);
-        if(!tg){note("« "+p.t+" » ne contient qu'une partie, sans les accords. Ajoute d'abord le morceau avec ses accords, plus bas, sous le même titre. Puis redonne ce PDF.");continue}
+        if(!tg){done.push("« "+p.t+" » ne contient qu'une partie, sans les accords. Ajoute d'abord le morceau avec ses accords, plus bas, sous le même titre. Puis redonne ce PDF.");continue}
+        let gap='';
         const old=packs[tg.id],k=p.tracks[0];id=tg.id;let q;
-        if(old){let nm0=k.name,i=2;const voice=old.tracks.findIndex(x=>x.name==='Voix');if(k.name==='Voix'&&voice>=0){if(confirm('Remplacer la mélodie déjà présente ? « Annuler » ajoute ce PDF comme un instrument du groupe.'))old.tracks[voice]=k;else{while(old.tracks.some(x=>x.name===nm0))nm0='Guitare'+(i++>2?' '+i:'');old.tracks.push({...k,name:nm0,prog:25})}}else{const j=old.tracks.findIndex(x=>x.name===nm0);j<0?old.tracks.push(k):old.tracks[j]=k}q=old;if(q.mel<0&&k.name==='Voix')q.mel=q.tracks.indexOf(k)}
+        if(old){const sig=x=>JSON.stringify(x.ev);if(old.tracks.some(x=>sig(x)===sig(k))){pick(id);dup.push(f.name);continue}if(Math.abs((old.end||p.end)-p.end)>p.sig*1.5)gap=' Attention : ce PDF fait '+p.bars.length+' mesures, contre '+(old.bars?.length||Math.round(old.end/p.sig))+' pour les autres pistes. Il vient peut-être d\'une autre version du morceau.';k.name=free1(old.tracks,k.name);old.tracks.push(k);q=old;if(q.mel<0&&/^Voix/.test(k.name))q.mel=q.tracks.indexOf(k)}
         else q={id,t:tg.t,bpm:p.noTempo&&list().find(s=>s.id===id)?.bpm?[[0,list().find(s=>s.id===id).bpm]]:p.bpm,sig:p.sig,bars:p.bars,tracks:p.tracks,mel:p.mel,chords:[],secs:p.secs,end:p.end};
-        await keep(q);msg=({Basse:'Ligne de basse',Rythmique:'Guitare rythmique',Guitare:'Guitare'}[k.name]||'Mélodie')+' ajoutée à « '+tg.t+' » : '+k.ev.length+' notes sur '+p.bars.length+' mesures.';
+        await keep(q);msg=({Basse:'Ligne de basse',Rythmique:'Guitare rythmique',Guitare:'Guitare'}[k.name]||k.name)+' ajoutée à « '+tg.t+' » : '+k.ev.length+' notes sur '+p.bars.length+' mesures.'+gap;
         const ge=list().find(s=>s.id===id);if(ge?.g){const g=parseGrid(ge.g),len=g.secs.flatMap(s=>s.l.flat()).reduce((a,c)=>a+c.d,0);if(Math.abs(len-p.end)>p.sig*1.5)msg+=' Attention : la grille d\'accords fait '+Math.round(len/p.sig)+' mesures. Corrige-la plus bas pour que tout tombe ensemble.'}
         if(p.warn?.length)msg+=' Rythme incertain aux mesures '+p.warn.slice(0,8).join(', ')+'.'}
       else{id='part-'+flatName(p.t).replace(/ /g,'-');const q=p;q.id=id;q.own=true;if(twin&&twin.id!==id&&!packs[twin.id]?.own)q.t=p.t+' (partition)';
         const c={};q.tracks.forEach(k=>{const b=k.name;c[b]=(c[b]||0)+1;if(c[b]>1)k.name=b+' '+c[b]});
         await keep(q);msg='« '+q.t+' » ajouté : '+q.tracks.length+(q.tracks.length>1?' instruments':' instrument')+', '+q.chords.length+' accords.'+(q.guessed?' Les accords ont été déduits des notes.':'')+(q.mel<0?(q.tracks.length>1?" Aucune mélodie reconnue : choisis la piste plus bas.":" Pour avoir la vraie mélodie, ajoute aussi le PDF de la voix."):' Mélodie prise sur « '+q.tracks[q.mel].name+' ».')}
-      note(msg);pick(id);link.song(packs[id])
-    }catch(e){console.warn(e);note(e.message&&/[a-zé]/.test(e.message)&&!/undefined|null|read prop/i.test(e.message)?e.message:"Ce fichier n'a pas pu être lu.")}}
+      done.push(msg);note(done.join('\n'));pick(id);link.song(packs[id])
+    }catch(e){console.warn(e);done.push(f.name+' : '+(e.message&&/[a-zé]/.test(e.message)&&!/undefined|null|read prop/i.test(e.message)?e.message:"Ce fichier n'a pas pu être lu."))}}
+  if(dup.length)done.push(dup.length>1?dup.length+' fichiers contiennent une piste déjà présente : '+dup.join(', ')+'.':'« '+dup[0]+' » contient une piste déjà présente. Pour une autre piste, change d\'instrument sur Ultimate Guitar avant de télécharger.');
+  note(done.join('\n'));
 }
 $('file').onchange=()=>{const f=[...$('file').files];$('file').value='';bring(f)};
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)bring([...e.dataTransfer.files])});
+$('auto').onchange=()=>{stop();opt.auto=$('auto').checked;store.opt=opt;save();refresh()};
 $('mels').onchange=async()=>{stop();song.pack.mel=+$('mels').value;await keep(song.pack);refresh()};
 $('rmpack').onclick=async()=>{if(!confirm('Retirer la partition de « '+song.t+' » de cet appareil ?'))return;const id=song.id,own=song.own;stop();await drop(id);pick(own?BASE[0].id:id);note('Partition retirée.')};
 
@@ -667,7 +669,7 @@ if(link.saved)$('codei').value=link.saved;
 /* pour le casque : tout ce dont l'affichage 3D a besoin */
 const NOEV=[];
 const api={colors:()=>colors(21,108).m,rev:()=>rev,isB,held:n=>held.has(n)||auto.has(n),name:n=>nm(n,flat[at]?.k||0),lastNote:()=>last,ctx,
-  view:()=>({title:free?'Jeu libre':song.t,sec:free?'':over?'':flat[at].s,now:free?$('now').textContent:over?'Bravo':cname(flat[at].c,flat[at].k),hint:$('notes').textContent,next:!free&&!over&&flat[at+1]?[1,2,3].map(i=>flat[at+i]).filter(Boolean).map(y=>cname(y.c,y.k)):[],cue:cue==='wait'?"Le groupe t'attend":cue==null?'':$('cuet').textContent,dots:cue,mode,over,tempo:fol?Math.round(fol.speed):null,keys:hasKeys(),prop:!!mel.prop,frac:free||!flat.length?0:at/flat.length}),
+  view:()=>({title:free?'Jeu libre':song.t,sec:free?'':over?'':flat[at].s,now:free?$('now').textContent:over?'Bravo':cname(flat[at].c,flat[at].k),hint:$('notes').textContent,next:!free&&!over&&flat[at+1]?[1,2,3].map(i=>flat[at+i]).filter(Boolean).map(y=>cname(y.c,y.k)):[],cue:cue==='wait'?"Le groupe t'attend":cue==null?'':$('cuet').textContent,dots:cue,mode,over,tempo:fol?Math.round(fol.speed):null,keys:hasKeys(),nomel:!free&&!mel.length,frac:free||!flat.length?0:at/flat.length}),
   band:()=>toggle('band'),demo:()=>toggle('demo'),again:()=>jump(0),back:()=>jump(over?at:at-1),fwd:()=>jump(at+1),
   /* pour les musiciens : notes, position dans le morceau, pupitres présents */
   music:()=>fol?{playing:true,ev:fol.ev,from:fol.from,pos:fol.pos,held:fol.held&&fol.hold>.25,bpm:fol.speed}:{playing:false,ev:NOEV,from:0,pos:0,held:false,bpm:90},
@@ -678,6 +680,6 @@ $('ar').onclick=async()=>{$('ar').disabled=true;$('lks').textContent='Ouverture 
 navigator.xr?.isSessionSupported('immersive-ar').then(ok=>{if(ok){$('ar').hidden=false;$('onq').hidden=false;$('casque').open=true}}).catch(()=>{});
 if(link.saved&&navigator.xr)navigator.xr.isSessionSupported('immersive-ar').then(ok=>ok&&link.join(link.saved)).catch(()=>{});
 
-try{for(const p of await dbDo('readonly',s=>s.getAll()))packs[p.id]=p}catch{}
+try{for(const p of await dbDo('readonly',s=>s.getAll())){if(p.pdf||!p.own)p.tracks.forEach(k=>k.pdf=true);packs[p.id]=p}}catch{}
 pick(store.last&&(store.last==='libre'||list().some(s=>s.id===store.last))?store.last:BASE[0].id);
 addEventListener('resize',()=>{layout();follow()});follow();
