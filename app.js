@@ -64,6 +64,45 @@ Cm Cm/Bb Cm/A Ab:8
 Eb/G Fm7 Ab
 [Fin]
 Eb Ab/Eb Bb/Eb Ab/Eb Eb:8`},
+{id:'changeait-vie',t:'Il changeait la vie',bpm:136,g:`[Intro]
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+[Couplet 1]
+D A Em7 A
+D A Em7 A
+Em7 A D G
+Em7 A Bb Cadd9:12
+[Refrain 1]
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+[Couplet 2]
+D A Em7 A
+D A Em7 A
+Em7 A D G
+Em7 A Bb Cadd9:12
+[Refrain 2]
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+[Pont]
+F C7 Gm7 Dm7:2 C7:2
+F C7 Gm7 Dm7
+A7 Asus4 A7
+[Couplet 3]
+D A Em7 A
+D A Em7 A
+Em7 A Em7 A
+D G Em7 A
+Bb Cadd9:16
+[Refrain final]
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm Bb Gm7 Asus4:2 A7:2
+Dm`},
 {id:'kaas',t:'Il me dit que je suis belle',g:`[Intro]
 Db Dbmaj7 Bbm7 Ebsus4
 [Couplet 1]
@@ -226,7 +265,7 @@ function build(){
 function packSecs(p){
   const secs=[];const S=p.secs.length?p.secs:[[0,'Morceau']];if(S[0][0]>.01)S.unshift([0,'Début']);let line=null,lb=-1;
   for(const [t,d,n] of p.chords){let c=parse(n);if(!c){const m=n.match(new RegExp('^'+NR,'i'));if(!m)continue;c=parse(m[0]+(/^.[#b]?(m|min)(?!aj)/.test(n)?'m':''))}
-    const i=Math.max(0,S.findLastIndex(s=>s[0]<=t+.01)),b=Math.floor((t-S[i][0])/(p.sig*4)+.001);if(!secs[i]){secs[i]={n:S[i][1],l:[]};lb=-1}
+    const i=Math.max(0,S.findLastIndex(s=>s[0]<=t+.01)),bi=x=>p.bars?p.bars.findLastIndex(b=>b<=x+.01):Math.floor(x/p.sig+.001),b=Math.floor((bi(t)-bi(S[i][0]))/4);if(!secs[i]){secs[i]={n:S[i][1],l:[]};lb=-1}
     if(b!==lb||line.length>=8){line=[];secs[i].l.push(line);lb=b}line.push({...c,t,d})}
   return secs.filter(Boolean);
 }
@@ -320,7 +359,7 @@ function players(){
   return {real,have,gen:['Batterie','Basse','Guitare','Cordes'].filter(w=>!have.has(w))}}
 function score(){
   const {real,have}=players(),S=[];flat.forEach(x=>{if(S.at(-1)?.i!==x.si)S.push({i:x.si,t:x.t,n:x.s})});
-  const ev=arrange({chords:flat.map(x=>({t:x.t,d:x.c.d,pcs:pcs(x.c),bass:bassOf(x.c)})),secs:S,sig:song.sig,bpm:bpmAt(flat[0].t),end:song.end,have});
+  const ev=arrange({chords:flat.map(x=>({t:x.t,d:x.c.d,pcs:pcs(x.c),bass:bassOf(x.c)})),secs:S,sig:song.sig,bpm:bpmAt(flat[0].t),end:song.end,have,bars:song.pack?.bars});
   for(const k of real)for(const e of k.ev)ev.push({t:e[0],d:e[1],n:k.drum?e[2]:e[2]+tr,v:e[3]*.72,prog:k.prog,drum:k.drum,who:k.name});
   return ev}
 /* play : 'demo' la page joue tout, 'band' le groupe accompagne */
@@ -592,18 +631,19 @@ async function bring(files){
   for(const f of files){note('Lecture de '+f.name+'…');
     try{const p=await readScore(f.name,await f.arrayBuffer()),nmz=flatName(p.t+' '+f.name),all=list(),twin=all.find(s=>flatName(s.t).length>3&&nmz.includes(flatName(s.t)));
       let id,msg;
-      if(p.solo){ /* une seule voix, sans accords : on la pose sur un morceau existant */
+      const own1=twin&&packs[twin.id]?.own&&packs[twin.id].tracks.length===1&&packs[twin.id].tracks[0].name===p.tracks[0].name;
+      if(p.solo||p.pdf&&twin&&!own1){ /* une seule voix, sans accords : on la pose sur un morceau existant */
         const tg=twin||(song&&!free&&!song.own&&confirm('Ce PDF contient une seule partie, sans les accords. La poser sur « '+song.t+' » ?')?song:null);
         if(!tg){note("« "+p.t+" » ne contient qu'une partie, sans les accords. Ajoute d'abord le morceau avec ses accords, plus bas, sous le même titre. Puis redonne ce PDF.");continue}
         const old=packs[tg.id],k=p.tracks[0];id=tg.id;let q;
         if(old){let nm0=k.name,i=2;const voice=old.tracks.findIndex(x=>x.name==='Voix');if(k.name==='Voix'&&voice>=0){if(confirm('Remplacer la mélodie déjà présente ? « Annuler » ajoute ce PDF comme un instrument du groupe.'))old.tracks[voice]=k;else{while(old.tracks.some(x=>x.name===nm0))nm0='Guitare'+(i++>2?' '+i:'');old.tracks.push({...k,name:nm0,prog:25})}}else{const j=old.tracks.findIndex(x=>x.name===nm0);j<0?old.tracks.push(k):old.tracks[j]=k}q=old;if(q.mel<0&&k.name==='Voix')q.mel=q.tracks.indexOf(k)}
-        else q={id,t:tg.t,bpm:p.bpm,sig:p.sig,tracks:p.tracks,mel:p.mel,chords:[],secs:p.secs,end:p.end};
-        await keep(q);msg=(k.name==='Basse'?'Ligne de basse':'Mélodie')+' ajoutée à « '+tg.t+' » : '+k.ev.length+' notes sur '+p.bars.length+' mesures.';
+        else q={id,t:tg.t,bpm:p.noTempo&&list().find(s=>s.id===id)?.bpm?[[0,list().find(s=>s.id===id).bpm]]:p.bpm,sig:p.sig,bars:p.bars,tracks:p.tracks,mel:p.mel,chords:[],secs:p.secs,end:p.end};
+        await keep(q);msg=({Basse:'Ligne de basse',Rythmique:'Guitare rythmique',Guitare:'Guitare'}[k.name]||'Mélodie')+' ajoutée à « '+tg.t+' » : '+k.ev.length+' notes sur '+p.bars.length+' mesures.';
         const ge=list().find(s=>s.id===id);if(ge?.g){const g=parseGrid(ge.g),len=g.secs.flatMap(s=>s.l.flat()).reduce((a,c)=>a+c.d,0);if(Math.abs(len-p.end)>p.sig*1.5)msg+=' Attention : la grille d\'accords fait '+Math.round(len/p.sig)+' mesures. Corrige-la plus bas pour que tout tombe ensemble.'}
         if(p.warn?.length)msg+=' Rythme incertain aux mesures '+p.warn.slice(0,8).join(', ')+'.'}
-      else{id='part-'+flatName(p.t).replace(/ /g,'-');const {bars,...q}=p;q.id=id;q.own=true;if(twin&&twin.id!==id&&!packs[twin.id]?.own)q.t=p.t+' (partition)';
+      else{id='part-'+flatName(p.t).replace(/ /g,'-');const q=p;q.id=id;q.own=true;if(twin&&twin.id!==id&&!packs[twin.id]?.own)q.t=p.t+' (partition)';
         const c={};q.tracks.forEach(k=>{const b=k.name;c[b]=(c[b]||0)+1;if(c[b]>1)k.name=b+' '+c[b]});
-        await keep(q);msg='« '+q.t+' » ajouté : '+q.tracks.length+(q.tracks.length>1?' instruments':' instrument')+', '+q.chords.length+' accords.'+(q.guessed?' Les accords ont été déduits des notes.':'')+(q.mel<0?" Aucune mélodie reconnue : choisis la piste plus bas.":' Mélodie prise sur « '+q.tracks[q.mel].name+' ».')}
+        await keep(q);msg='« '+q.t+' » ajouté : '+q.tracks.length+(q.tracks.length>1?' instruments':' instrument')+', '+q.chords.length+' accords.'+(q.guessed?' Les accords ont été déduits des notes.':'')+(q.mel<0?(q.tracks.length>1?" Aucune mélodie reconnue : choisis la piste plus bas.":" Pour avoir la vraie mélodie, ajoute aussi le PDF de la voix."):' Mélodie prise sur « '+q.tracks[q.mel].name+' ».')}
       note(msg);pick(id);link.song(packs[id])
     }catch(e){console.warn(e);note(e.message&&/[a-zé]/.test(e.message)&&!/undefined|null|read prop/i.test(e.message)?e.message:"Ce fichier n'a pas pu être lu.")}}
 }

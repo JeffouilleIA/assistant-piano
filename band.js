@@ -42,11 +42,11 @@ const ADD={8:13500,48:0,51:0,52:0,34:-12000,35:-12000,36:-12000,37:0,38:-12000};
 
 /* ---------- arrangement quand la partition ne donne pas les musiciens ---------- */
 const K=36,RIM=37,SN=38,HH=42,HO=46,CR=49,RD=51,T1=47,T2=43;
-export function arrange({chords,secs,sig,bpm,end,have}){ /* chords:[{t,d,pcs,bass,root}] ; have : pupitres déjà fournis */
+export function arrange({chords,secs,sig:sig0,bpm,end,have,bars:BT}){ /* chords:[{t,d,pcs,bass,root}] ; have : pupitres déjà fournis */
   const ev=[],put=(who,t,d,n,v,prog,drum)=>ev.push({t,d,n,v,prog,drum:!!drum,who});
   const S=t=>{let s=secs[0];for(const x of secs)if(x.t<=t+.01)s=x;return s},calm=n=>/intro|outro|fin|end|interlude/i.test(n),big=n=>/refrain|chorus|milieu|final|solo|pont|bridge/i.test(n);
-  const half=bpm>=112&&sig===4,bars=Math.ceil(end/sig);
-  if(!have.has('Batterie'))for(let b=0;b<bars;b++){const t=b*sig,s=S(t),nx=S(t+sig),last=nx!==s||b===bars-1,B=big(s.n),C=calm(s.n);
+  const half=bpm>=112&&sig0===4,bars=BT?.length||Math.ceil(end/sig0);
+  if(!have.has('Batterie'))for(let b=0;b<bars;b++){const t=BT?BT[b]:b*sig0,sig=BT?(BT[b+1]??end)-t:sig0,s=S(t),nx=S(t+sig),last=nx!==s||b===bars-1,B=big(s.n),C=calm(s.n);
     if(s.t===t&&b&&!C)put('Batterie',t,2,CR,.5,0,1);
     if(sig===3){if(!C)put('Batterie',t,1,K,.6,0,1);for(const i of [1,2])put('Batterie',t+i,1,B?SN:HH,B?.24:.34,0,1);if(!C)put('Batterie',t,1,HH,.42,0,1);continue}
     if(C){for(let i=0;i<sig;i+=2)put('Batterie',t+i,1,HH,.26,0,1);continue}

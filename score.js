@@ -12,21 +12,27 @@ export async function readScore(name,buf){
 }
 
 /* ---------- accords déduits des notes ---------- */
-const TPL=[['',[0,4,7],.06],['m',[0,3,7],.06],['7',[0,4,7,10],0],['m7',[0,3,7,10],0],['maj7',[0,4,7,11],0],['sus4',[0,5,7],-.03],['dim',[0,3,6],-.02],['m7b5',[0,3,6,10],-.03],['add9',[0,2,4,7],-.03]];
+const TPL=[['',[0,4,7],.06],['m',[0,3,7],.06],['7',[0,4,7,10],0],['m7',[0,3,7,10],0],['maj7',[0,4,7,11],0],['sus4',[0,5,7],-.03],['sus2',[0,2,7],-.03],['dim',[0,3,6],-.02],['m7b5',[0,3,6,10],-.03],['add9',[0,2,4,7],-.03]];
 function guess(h,bass){
   const sum=h.reduce((a,b)=>a+b,0);if(sum<.4)return null;let best=null;
-  for(let r=0;r<12;r++)for(const [q,iv,b] of TPL){let inn=0,min=1;for(const i of iv){const x=h[mod(r+i)]/sum;inn+=x;min=Math.min(min,x)}
+  /* quinte à vide : la tierce sera choisie d'après la tonalité du passage */
+  {const on=h.map((x,i)=>[x/sum,i]).filter(x=>x[0]>.04);if(on.length===2){const [a,b]=on.map(x=>x[1]);if(mod(b-a)===7)return N[a]+'5';if(mod(a-b)===7)return N[b]+'5'}else if(on.length===1)return N[on[0][1]]+'5'}
+  for(let r=0;r<12;r++)for(const [q,iv,b] of TPL){if(q.startsWith('sus')&&bass!=null&&bass!==r)continue;let inn=0,min=1;for(const i of iv){const x=h[mod(r+i)]/sum;inn+=x;min=Math.min(min,x)}
     const s=inn-(1-inn)*.6+b+(bass===r?.14:0)+(min<.015?-.22:0)+(h[r]/sum<.03?-.15:0);if(!best||s>best.s)best={s,r,q,iv}}
   return N[best.r]+best.q+(bass!=null&&bass!==best.r&&best.iv.some(i=>mod(best.r+i)===bass)?'/'+N[bass]:'');
 }
-const hist=(tracks,a,b)=>{const h=Array(12).fill(0);let low=null,lt=1e9;
-  for(const k of tracks)if(!k.drum)for(const [t,d,n] of k.ev){const o=Math.min(t+d,b)-Math.max(t,a);if(o<=.02)continue;h[mod(n)]+=o;if(n<lt-.5&&t<a+.6){lt=n;low=n}}
+const hist=(tracks,a,b,ant=0)=>{const h=Array(12).fill(0);let low=null,lt=1e9;
+  /* ant : une attaque juste avant la fin du passage appartient déjà à l'accord suivant */
+  for(const k of tracks)if(!k.drum)for(const [t,d,n] of k.ev){if(ant&&t>=b-ant-.01&&t<b&&t+d>b+.2)continue;const o=Math.min(t+d,b)-Math.max(t,a);if(o<=.02)continue;h[mod(n)]+=o;if(n<lt-.5&&(t<a+.6)){lt=n;low=n}}
   return {h,bass:low!=null&&low<60?mod(low):null}};
 function infer(p){
   const out=[];for(let i=0;i<p.bars.length;i++){const a=p.bars[i],b=p.bars[i+1]??p.end,cut=b-a>=4?[[a,(a+b)/2],[(a+b)/2,b]]:[[a,b]];
-    for(const [x,y] of cut){const {h,bass}=hist(p.tracks,x,y),c=guess(h,bass)||out.at(-1)?.[2];if(!c)continue;const l=out.at(-1);
+    for(const [x,y] of cut){const {h,bass}=hist(p.tracks,x,y,.5),c=guess(h,bass)||out.at(-1)?.[2];if(!c)continue;const l=out.at(-1);
       if(l&&l[2]===c&&x-l[0]<4)l[1]=r3(y-l[0]);else out.push([r3(x),r3(y-x),c])}}
-  return out;
+  /* quintes à vide : tierce de la gamme majeure la plus proche des notes alentour */
+  const fin=[];for(const o of out){if(/^[A-G][#b]?5$/.test(o[2])){const r=N.indexOf(o[2].slice(0,-1)),h=hist(p.tracks,o[0]-32,o[0]+32).h;let bk=0,bs=-1;for(let k=0;k<12;k++){const s=[0,2,4,5,7,9,11].reduce((a,i)=>a+h[mod(k+i)],0)+h[k]*.2;if(s>bs+1e-6){bs=s;bk=k}}const sc=[0,2,4,5,7,9,11].map(i=>mod(i+bk));o[2]=N[r]+(sc.includes(mod(r+3))&&!sc.includes(mod(r+4))?(sc.includes(mod(r+7))?'m':''):'')}
+    const l=fin.at(-1);if(l&&l[2]===o[2]&&l[1]+o[1]<=4.01)l[1]=r3(l[1]+o[1]);else fin.push(o)}
+  return fin;
 }
 
 /* ---------- choix de la mélodie ---------- */
@@ -143,8 +149,10 @@ function tab(pages,base){
   const m0=M[0],ts=m0.g.T.filter(x=>cp(x)>=0xe080&&cp(x)<=0xe089&&x.x<m0.x0+6*sp&&x.y<=m0.ys[0]&&x.y>=m0.ys.at(-1)-sp).sort((a,b)=>b.y-a.y);
   const dg=x=>+[...x.s].map(c=>c.codePointAt(0)-0xe080).join('');if(ts.length>=2)sig=dg(ts[0])*4/dg(ts.at(-1));else if(ts.length===1&&ts[0].s.length===1)sig=4;
   const secs=[],raw=[],warn=[];
+  /* chiffrage : il peut changer en cours de route ; celui annoncé en fin de ligne est répété à la ligne suivante */
+  {let cur=sig,at=0,ln=1;for(const m of M){at+=(m.n-ln)*cur;const g=m.g.T.filter(x=>cp(x)>=0xe080&&cp(x)<=0xe089&&x.x>=m.x0-2&&x.x<m.x0+6*m.sp&&x.x<m.x1-3*m.sp&&x.y<=m.ys[0]&&x.y>=m.ys.at(-1)-m.sp).sort((a,b)=>b.y-a.y);if(g.length>=2)cur=dg(g[0])*4/dg(g.at(-1));m.t0=at;m.sig=cur;ln=m.n}}
   M.forEach((m,mi)=>{
-    const {g,x0,x1,ys}=m,top=ys[0],bot=ys.at(-1),t0=(m.n-1)*sig,inx=x=>x>=x0-2&&x<x1-2;
+    const {g,x0,x1,ys}=m,top=ys[0],bot=ys.at(-1),t0=m.t0,sig=m.sig,inx=x=>x>=x0-2&&x<x1-2;
     for(const x of g.L){const near=()=>{const c=x.x+x.w/2;return !M.some(o=>o!==m&&o.pi===m.pi&&Math.abs(o.ys[0]-top)<sp&&Math.abs(o.x0-c)<Math.abs(x0-c))};
       if(x.y>top&&x.y<top+7*sp&&x.z>sp){const q=x.s.match(/=\s*(\d+)/);if(q){if(inx(x.x)&&!tempo.some(y=>y[0]===t0))tempo.push([t0,+q[1]])}
         else if(/^[A-Za-zÀ-ÿ][\w À-ÿ\-'.()]{3,}$/.test(x.s)&&x.z>sp*1.15&&near())secs.push([t0,x.s])}}
@@ -157,7 +165,7 @@ function tab(pages,base){
     for(const f of fr)if(!f.tie)f.tie=g.T.some(x=>/^[(\ue0f5]$/.test(x.s)&&x.x<f.x&&x.x>f.x-sp*1.1&&Math.abs(x.y-(top-f.i*sp))<sp*.9);
     const stems=g.V.filter(v=>v.lw<sp*.1&&v.y1<bot&&v.y1>bot-2.5*sp&&v.h>sp*.5&&v.h<sp*4&&inx(v.x0)).sort((a,b)=>a.x0-b.x0);
     const full=Math.max(...g.V.filter(v=>v.lw<sp*.1&&v.h>sp*.5&&v.h<sp*4&&v.w<1).map(v=>v.h),sp*1.6);
-    const beams=g.B.filter(b=>b.w>sp*.5&&b.h<sp*.6&&b.y1<bot-sp*1.5&&b.y0>bot-5*sp);
+    const beams=g.B.filter(b=>b.w>sp*.22&&b.h<sp*.6&&b.y1<bot-sp*.6&&b.y0>bot-5*sp);
     for(const s of stems){const n=beams.filter(b=>s.x0>=b.x0-sp*.12&&s.x0<=b.x1+sp*.12).length;
       const fl=g.T.find(x=>cp(x)>=0xe240&&cp(x)<=0xe249&&Math.abs(x.x-s.x0)<sp*.25&&x.y<bot&&x.y>bot-5*sp),k=fl?(cp(fl)-0xe240>>1)+1:n;
       const d=s.h<full*.65?2:1/2**k;it.push({x:s.x0,d:d*(dotR(s.x0,s.y0+s.h/2,sp*1.6)?1.5:1),s,f:fr.filter(f=>Math.abs(f.x-s.x0)<sp*.45)})}
@@ -187,7 +195,18 @@ function tab(pages,base){
     last=now}
   /* le nombre de mesures final compte les silences groupés */
   const lm=M.at(-1),big=lm.g.T.filter(x=>cp(x)>=0xe080&&cp(x)<=0xe089&&x.x>lm.x0&&x.x<lm.x1&&x.y>lm.ys[0])[0],nb=lm.n-1+(big?dg(big):1);
-  const bars=Array.from({length:nb},(_,i)=>i*sig);
-  return {t:title,artist,bpm:tempo.length?tempo.sort((a,b)=>a[0]-b[0]):[[0,100]],sig,end:nb*sig,bars,secs:secs.filter((x,i)=>!secs.slice(0,i).some(y=>y[0]===x[0])).sort((a,b)=>a[0]-b[0]),
-    tracks:[{name:ns<=5?'Basse':'Voix',drum:false,prog:ns<=5?33:53,ev}],mel:ns<=5?-1:0,chords:[],solo:true,warn};
+  let bars=[],lens=[];M.forEach((m,i)=>{const c=(M[i+1]?.n??nb+1)-m.n;for(let k=0;k<c;k++){bars.push(m.t0+k*m.sig);lens.push(m.sig)}});
+  /* reprises : les mesures entre les deux doubles barres pointées sont recopiées */
+  const rep=(m,end)=>m.g.T.some(x=>(cp(x)===0xe043||cp(x)===0xe044)&&x.y<m.ys[0]+m.sp&&x.y>m.ys.at(-1)-m.sp&&(end?x.x>m.x1-2.2*m.sp&&x.x<m.x1+.3*m.sp:x.x>m.x0-.3*m.sp&&x.x<m.x0+2.2*m.sp));
+  const order=[];let st=0;M.forEach((m,i)=>{const a=m.n-1,b=(M[i+1]?.n??nb+1)-1;if(rep(m,false))st=a;for(let k=a;k<b;k++)order.push(k);if(rep(m,true)){const c=m.g.T.concat(m.g.L).map(x=>Math.abs(x.x+x.w/2-m.x1)<4*m.sp&&x.y>m.ys[0]&&x.y<m.ys[0]+5*m.sp&&x.s.match(/^[x×]\s?(\d+)$/i)).find(Boolean),n=c?+c[1]:2;for(let r=1;r<n;r++)for(let k=st;k<b;k++)order.push(k);st=b}});
+  let evs=ev,sx=secs,tp=tempo;
+  if(order.length>bars.length){const nbars=[],nl=[];evs=[];sx=[];tp=[];let at=0,seen=new Set();for(const k of order){const a=bars[k],z=a+lens[k],d=at-a;for(const e of ev)if(e[0]>=a-.001&&e[0]<z-.001)evs.push([r3(e[0]+d),e[1],e[2],e[3]]);for(const q of tempo)if(q[0]>=a-.001&&q[0]<z-.001)tp.push([q[0]+d,q[1]]);if(!seen.has(k))for(const q of secs)if(q[0]>=a-.001&&q[0]<z-.001)sx.push([q[0]+d,q[1]]);seen.add(k);nbars.push(at);nl.push(lens[k]);at+=lens[k]}bars=nbars;lens=nl}
+  const end=bars.at(-1)+lens.at(-1);evs.sort((a,b)=>a[0]-b[0]);
+  /* de quoi s'agit-il : accords de guitare, basse, pulsation sur une note, ou mélodie ? */
+  let poly=0,same=0,at=0;for(let i=1;i<evs.length;i++){if(evs[i][0]-evs[i-1][0]<.01)poly++;else{at++;if(evs[i][2]===evs[i-1][2])same++}}
+  const kind=ns<=5?'Basse':poly>evs.length*.2?'Guitare':same>at*.72?'Rythmique':'Voix';
+  const p={t:title,artist,bpm:tp.length?tp.sort((a,b)=>a[0]-b[0]):[[0,100]],noTempo:!tp.length,sig,end,bars,secs:sx.filter((x,i)=>!sx.slice(0,i).some(y=>y[0]===x[0])).sort((a,b)=>a[0]-b[0]),
+    tracks:[{name:kind,drum:false,prog:{Basse:33,Guitare:25,Rythmique:28,Voix:53}[kind],ev:evs}],mel:kind==='Voix'?0:-1,chords:[],pdf:true,solo:kind!=='Guitare',warn};
+  if(kind==='Guitare'){p.chords=infer(p);p.guessed=true}
+  return p;
 }
