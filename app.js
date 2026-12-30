@@ -424,7 +424,7 @@ const hasKeys=()=>!!(linked||midiOut||midiIn||link.piano||touched);
 async function sounds(){
   const a=ctx();if(!band){band=a.createGain();band.gain.value=+opt.vol;band.connect(room())}
   synth??=await Synth.load(a,band,'./vendor/sonivox.sf2');return synth}
-const PAN={Batterie:-.15,Basse:.1,Guitare:-.55,Cordes:.5};
+const PAN={Voix:0,'Mélodie':0,Batterie:-.15,Basse:.1,Guitare:-.55,Cordes:.5};
 /* en réalité augmentée, chaque pupitre sonne là où se tient son musicien */
 let space=null;
 function chan(w,pt){
@@ -433,11 +433,13 @@ function chan(w,pt){
 const aimPan=x=>{const v=space?.[x.pt];if(v&&x.p.positionX){x.p.positionX.value=v[0];x.p.positionY.value=v[1];x.p.positionZ.value=v[2]}};
 function setSpace(m){const was=!!space;space=m;if(was!==!!m){for(const w in gains){gains[w].g.disconnect();delete gains[w]}}else for(const w in gains)aimPan(gains[w])}
 const mkey=w=>(song.pack?song.id:'*')+'|'+w,isPiano=k=>!k.drum&&(k.prog<8||/piano|keys|clavier/i.test(k.name));
-const muted=w=>{const m=opt.mute[mkey(w)];if(m!=null)return m;const k=song.pack?.tracks.find(k=>k.name===w);return !!k&&isPiano(k)};
+const muted=w=>{const m=opt.mute[mkey(w)];if(m!=null)return m;const k=song.pack?.tracks.find(k=>k.name===w);return !!k&&isPiano(k)&&opt.part!=='l'};
 const bpmAt=t=>{const b=song.pack?.bpm||[[0,song.bpm||(song.m?90:100)]];let v=b[0][1];for(const x of b)if(x[0]<=t+.01)v=x[1];return v};
 /* pupitres du morceau : ceux de la partition, complétés par l'arrangeur */
 function players(){
-  const have=new Set(),real=(song.pack?.tracks||[]).filter((k,i)=>i!==song.pack.mel);
+  /* main gauche seule : le groupe prend aussi la mélodie et la main droite du piano écrit */
+  const L=opt.part==='l',have=new Set(),real=(song.pack?.tracks||[]).filter((k,i)=>L||i!==song.pack.mel);
+  if(L&&mel.length&&!song.pack?.tracks[song.pack.mel])real.push({name:'Mélodie',drum:false,prog:53,ev:mel.map(q=>[q.t,q.d*.97,q.n-tr,.9])});
   for(const k of real){if(k.drum)have.add('Batterie');else if(k.prog>=32&&k.prog<40||/bass/i.test(k.name))have.add('Basse');else if(k.prog>=40&&k.prog<56)have.add('Cordes');else if(k.prog>=24&&k.prog<32)have.add('Guitare')}
   if(real.length>=3){have.add('Cordes');have.add('Guitare')}
   if(!opt.auto)for(const w of ['Batterie','Basse','Guitare','Cordes'])have.add(w); /* rien n'est ajouté à la partition sans demande */
@@ -445,7 +447,7 @@ function players(){
 function score(){
   const {real,have}=players(),S=[];flat.forEach(x=>{if(S.at(-1)?.i!==x.si)S.push({i:x.si,t:x.t,n:x.s})});
   const ev=arrange({chords:flat.map(x=>({t:x.t,d:x.c.d,pcs:pcs(x.c),bass:bassOf(x.c)})),secs:S,sig:song.sig,bpm:bpmAt(flat[0].t),end:song.end,have,bars:song.pack?.bars});
-  for(const k of real)for(const e of k.ev)ev.push({t:e[0],d:e[1],n:k.drum?e[2]:e[2]+tr,v:e[3]*.72,prog:k.prog,drum:k.drum,who:k.name});
+  for(const k of real)for(const e of k.ev)if(opt.part!=='l'||!isPiano(k)||e[2]>=60)ev.push({t:e[0],d:e[1],n:k.drum?e[2]:e[2]+tr,v:e[3]*.72,prog:k.prog,drum:k.drum,who:k.name});
   return ev}
 /* play : 'demo' la page joue tout, 'band' le groupe accompagne */
 async function start(m='band'){
@@ -458,7 +460,7 @@ async function start(m='band'){
   if(mute0)say("Aucun instrument à jouer : ce morceau n'a pas encore de partition pour le groupe. Ajoute le PDF d'un instrument, ou active l'accompagnement automatique dans « Le groupe ».");
   const byMe=live?opt.part:'';
   if(byMe!=='l'&&byMe!=='b')flat.forEach(x=>hand(x).forEach(e=>ev.push({...e,pno:1})));
-  if(byMe!=='r'&&byMe!=='b')mel.forEach((q,i)=>ev.push({n:q.n,t:q.t,d:q.d*.97,v:.72,mi:i,pno:1}));
+  if(!live)mel.forEach((q,i)=>ev.push({n:q.n,t:q.t,d:q.d*.97,v:.72,mi:i,pno:1}));
   ev.sort((a,b)=>a.t-b.t);
   if(!toPiano())new Set(ev.filter(e=>e.pno).map(e=>e.n)).forEach(wav);
   /* ce que le groupe attend du pianiste */
@@ -520,13 +522,14 @@ function layout(){
   if(!nr)return row(LO,HI,'0');
   for(let n=LO;n<=HI;n++)keys[n].style.display='none';let m=R0===60?60:65;row(m,m+28-(isB(m+28)?1:0),'0');const a=R0===60?31:36;row(a,m-1,'calc(50% + 4px)')}
 /* couleur de chaque touche : main gauche en orange, gamme en vert clair, mélodie du bleu foncé au bleu ciel */
+const solo=()=>opt.part==='l'&&mode!=='demo'; /* main gauche seule : rien à montrer à droite */
 function colors(lo=LO,hi=HI){
   const m=new Map(),x=!free&&!over?flat[at]:null;let d=null,k=0;
   if(free){d=detect([...held.keys()]);if(!d)return{m,k,d};k=[3,4].includes(Q[d.q][1])&&Q[d.q][1]===3?mod(d.r+3):d.r;const sc=scale({c:d,k});for(let n=60;n<=Math.min(hi,89);n++)if(sc.includes(mod(n)))m.set(n,{c:'gam'});return{m,k,d}}
   if(!x)return{m,k,d};k=x.k;
-  const y=mode==='band'&&mel[mi]?flat[mel[mi].ci]:x,sc=scale(y);for(let n=R0;n<=Math.min(hi,R0+29);n++)if(sc.includes(mod(n)))m.set(n,{c:'gam'});
+  const y=mode==='band'&&mel[mi]?flat[mel[mi].ci]:x,sc=scale(y);if(!solo())for(let n=R0;n<=Math.min(hi,R0+29);n++)if(sc.includes(mod(n)))m.set(n,{c:'gam'});
   for(const n of x.v)m.set(n,{c:'chord'});if(x.v.opt)m.set(x.v.opt,{c:'opt'});
-  if(opt.droite==='mel'){let r=0,i=mi;for(;i<mel.length&&r<4;i++){const q=mel[i],a=m.get(q.n);if(a?.r!=null){if(i===mi+1&&a.r===0)a.x=2;continue}if(fol&&q.t-fol.pos>16)break;m.set(q.n,{c:'m'+r,r:r++})}}
+  if(opt.droite==='mel'&&!solo()){let r=0,i=mi;for(;i<mel.length&&r<4;i++){const q=mel[i],a=m.get(q.n);if(a?.r!=null){if(i===mi+1&&a.r===0)a.x=2;continue}if(fol&&q.t-fol.pos>16)break;m.set(q.n,{c:'m'+r,r:r++})}}
   return{m,k,d}}
 function paintKeys(){
   layout();
@@ -605,7 +608,9 @@ function grid(){
 }
 function refresh(){
   $('partl').hidden=free;if(!free){build();at=Math.min(at,flat.length-1);mi=Math.max(0,mel.findIndex(m=>m.ci>=at));grid();musicians()}
-  $('l1').textContent='Mélodie : la prochaine note est la plus foncée';$('lm').hidden=free||opt.droite!=='mel'||!mel.length;$('nomel').hidden=free||!!mel.length;
+  $('l1').textContent='Mélodie : la prochaine note est la plus foncée';$('lm').hidden=free||opt.droite!=='mel'||!mel.length||opt.part==='l';$('lg').hidden=!free&&opt.part==='l';$('nomel').hidden=free||!!mel.length;
+  $('nomel').textContent=opt.part==='l'?"Pas de mélodie pour ce morceau : ajoute le PDF de la voix pour que le groupe la joue.":"Pas de mélodie pour ce morceau : ajoute le PDF de la voix pour la voir en bleu. En attendant, seule la gamme est montrée.";
+  $('me').hidden=free;$('part').value=opt.part;document.querySelectorAll('#me button').forEach(b=>{const o=b.value===opt.part;b.className=o?'on':'';b.setAttribute('aria-pressed',o)});
   $('tr').textContent=(tr>0?'+':'')+tr;paint()}
 /* musiciens du morceau */
 /* un PDF ne dit pas quel instrument il contient : on peut le corriger ici */
@@ -616,7 +621,7 @@ function musicians(){
   const kind=k=>{if(!k.pdf)return;const l=document.createElement('label'),e=document.createElement('select');l.append(k.name+(pk.tracks[pk.mel]===k?' (mélodie)':''),e);for(const n in INS){const o=document.createElement('option');o.textContent=n;e.append(o)}e.value=Object.keys(INS).filter(n=>k.name===n||k.name.startsWith(n+' ')).sort((a,b)=>b.length-a.length)[0]||'Voix';
     e.onchange=async()=>{stop();k.prog=INS[e.value];k.name=free1(pk.tracks,e.value,k);const i=pk.tracks.indexOf(k);if(e.value==='Voix')pk.mel=i;else if(pk.mel===i)pk.mel=-1;await keep(pk);refresh();link.song(pk)};$('kinds').append(l)};
   for(const w of [...real.map(k=>k.name),...gen]){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=!muted(w);c.onchange=()=>{opt.mute[mkey(w)]=!c.checked;store.opt=opt;save();if(gains[w])chan(w)};l.append(c,' '+w);box.append(l);const tk=real.find(k=>k.name===w);if(tk)kind(tk)}
-  if(pk&&pk.mel>=0&&pk.tracks[pk.mel])kind(pk.tracks[pk.mel]);
+  if(opt.part!=='l'&&pk&&pk.mel>=0&&pk.tracks[pk.mel])kind(pk.tracks[pk.mel]);
   $('auto').checked=!!opt.auto;$('nomus').hidden=!!(real.length||gen.length);
   $('mell').hidden=!pk;$('mels').replaceChildren(...(pk?[[-1,song.m?'Mélodie de la page':'Aucune'],...pk.tracks.map((k,i)=>[i,k.name]).filter(([i])=>!pk.tracks[i].drum)]:[]).map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));if(pk)$('mels').value=pk.mel;
   $('kindb').hidden=!$('kinds').children.length;$('rmpack').hidden=!pk;$('ed').hidden=!!song.own;
@@ -769,11 +774,13 @@ $('moi').checked=opt.moi!==false;$('volmoi').value=opt.volmoi??1;$('moi').onchan
 $('share').onclick=()=>{awake();link.host();$('code').textContent=link.code.replace(/(...)(...)/,'$1 $2');$('codeb').hidden=false};
 $('join').onclick=()=>{const c=$('codei').value.replace(/\D/g,'');if(c.length!==6){$('lks').textContent='Le code comporte six chiffres.';return}link.join(c)};
 if(link.saved)$('codei').value=link.saved;
+const setPart=v=>{stop();opt.part=v;store.opt=opt;save();refresh();bump()};
+document.querySelectorAll('#me button').forEach(b=>b.onclick=()=>setPart(b.value));
 /* pour le casque : tout ce dont l'affichage 3D a besoin */
 const NOEV=[];
 const api={colors:()=>colors(21,108).m,rev:()=>rev,isB,held:n=>held.has(n)||auto.has(n),name:n=>nm(n,flat[at]?.k||0),lastNote:()=>last,ctx,
-  view:()=>({title:free?'Jeu libre':song.t,sec:free?'':over?'':flat[at].s,now:free?$('now').textContent:over?'Bravo':cname(flat[at].c,flat[at].k),hint:$('notes').textContent,next:!free&&!over&&flat[at+1]?[1,2,3].map(i=>flat[at+i]).filter(Boolean).map(y=>cname(y.c,y.k)):[],cue:cue==='wait'?"Le groupe t'attend":cue==null?'':$('cuet').textContent,dots:cue,mode,over,tempo:fol?Math.round(fol.speed):null,keys:hasKeys(),nomel:!free&&!mel.length,frac:free||!flat.length?0:at/flat.length}),
-  band:()=>toggle('band'),demo:()=>toggle('demo'),again:()=>jump(0),back:()=>jump(over?at:at-1),fwd:()=>jump(at+1),
+  view:()=>({title:free?'Jeu libre':song.t,sec:free?'':over?'':flat[at].s,now:free?$('now').textContent:over?'Bravo':cname(flat[at].c,flat[at].k),hint:$('notes').textContent,next:!free&&!over&&flat[at+1]?[1,2,3].map(i=>flat[at+i]).filter(Boolean).map(y=>cname(y.c,y.k)):[],cue:cue==='wait'?"Le groupe t'attend":cue==null?'':$('cuet').textContent,dots:cue,mode,over,tempo:fol?Math.round(fol.speed):null,keys:hasKeys(),nomel:!free&&!mel.length,part:free?null:opt.part,frac:free||!flat.length?0:at/flat.length}),
+  part:()=>setPart(opt.part==='l'?'b':'l'),band:()=>toggle('band'),demo:()=>toggle('demo'),again:()=>jump(0),back:()=>jump(over?at:at-1),fwd:()=>jump(at+1),
   /* pour les musiciens : notes, position dans le morceau, pupitres présents */
   music:()=>fol?{playing:true,ev:fol.ev,from:fol.from,pos:fol.pos,held:fol.held&&fol.hold>.25,bpm:fol.speed}:{playing:false,ev:NOEV,from:0,pos:0,held:false,bpm:90},
   cast:()=>{const c={Batterie:false,Basse:false,Guitare:false,Cordes:false};if(free)return c;const {real,gen}=players();for(const w of gen)c[w]=!muted(w);for(const k of real){const p=partOf({drum:k.drum,prog:k.prog,who:k.name});if(p&&!muted(k.name))c[p]=true}return c},

@@ -47,7 +47,7 @@ h1{font-size:20px;margin:0}
 #now.hit{transform:scale(1.06)}
 #notes{font-size:20px;margin:4px 0 0}
 #next{margin:10px 0 0;color:var(--soft);font-size:18px}#next b{color:var(--ivory);font-size:22px}
-#act{justify-content:center;margin-top:14px}
+#me button{padding-inline:12px}#act,#me{justify-content:center;margin-top:14px}
 #cue{margin:12px 0 0;display:flex;gap:12px;justify-content:center;align-items:center;font-weight:600;font-size:18px}#dots{display:inline-flex;gap:7px}#dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ivory)}#dots i.lit{background:var(--ivory)}#cue[data-w="1"] #dots i{background:var(--chord);border-color:var(--chord)}
 #heard{min-height:24px;margin:10px 0 0;color:var(--soft)}
 </style>
@@ -55,6 +55,7 @@ h1{font-size:20px;margin:0}
 <div class="w"><div class="row" id="songs"></div>
 <p id="where"></p><p id="now"></p><p id="notes"></p><p id="next"></p>
 <p id="cue" hidden><span id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="cuet"></span></p>
+<div class="row" id="me" role="group" aria-label="Ce que je joue"><button value="l">Main gauche</button><button value="b">Deux mains</button><button value="r">Main droite</button></div>
 <div class="row" id="act"><button id="play" class="main">Jouer avec le groupe</button><button id="listenall">Écouter</button><button id="prev">Précédent</button><button id="skip">Suivant</button><button id="again">Début</button><button id="listen">Entendre l'accord</button></div>
 <p id="heard" aria-live="polite"></p></div></section>
 
@@ -85,11 +86,11 @@ header .w{padding-block:0;flex-wrap:nowrap}header{padding-block:4px}h1{display:n
 #songs{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#songs button{flex:none}
 #where{grid-column:1;margin:4px 0 0;font-size:14px}#now{grid-column:1;font-size:56px}#notes{grid-column:1;margin:0;font-size:18px}
 #next{grid-column:2;grid-row:2/4;margin:0;text-align:center}#next b{display:block;font-size:34px;line-height:1.1}
-#cue{grid-column:1;grid-row:3;justify-self:end;margin:0;font-size:16px}#act{grid-column:2;grid-row:4;margin:0;justify-content:flex-end;flex-wrap:nowrap}#act button{padding:6px 10px;font-size:14px}#listen,#heard{display:none}
+#cue{grid-column:1;grid-row:3;justify-self:end;margin:0;font-size:16px}#act{grid-column:2;grid-row:4;margin:0;justify-content:flex-end;flex-wrap:nowrap}#act button{padding:6px 10px;font-size:14px}#listen,#heard,#me{display:none}
 #kwrap{padding:4px 0}#keys{height:112px}.linked header{display:none}}
 </style>
 <div id="kwrap"><div id="keys"></div></div>
-<div class="w"><div class="row" id="lab"><span><i style="background:var(--chord)"></i>Main gauche, en octave</span><span><i style="background:var(--opt)"></i>Quinte, si tu veux</span><span id="lm"><i style="background:linear-gradient(90deg,var(--m0) 25%,var(--m1) 25% 50%,var(--m2) 50% 75%,var(--m3) 75%);width:44px"></i><span id="l1"></span></span><span><i style="background:var(--gam)"></i>Notes de la gamme</span><span><i style="background:#7a1fa8"></i>Notes jouées</span></div><p id="nomel">Pas de mélodie pour ce morceau : ajoute le PDF de la voix pour la voir en bleu. En attendant, seule la gamme est montrée.</p></div>
+<div class="w"><div class="row" id="lab"><span><i style="background:var(--chord)"></i>Main gauche, en octave</span><span><i style="background:var(--opt)"></i>Quinte, si tu veux</span><span id="lm"><i style="background:linear-gradient(90deg,var(--m0) 25%,var(--m1) 25% 50%,var(--m2) 50% 75%,var(--m3) 75%);width:44px"></i><span id="l1"></span></span><span id="lg"><i style="background:var(--gam)"></i>Notes de la gamme</span><span><i style="background:#7a1fa8"></i>Notes jouées</span></div><p id="nomel">Pas de mélodie pour ce morceau : ajoute le PDF de la voix pour la voir en bleu. En attendant, seule la gamme est montrée.</p></div>
 <div class="w" id="tools">
 <details id="part0"><summary>Ajouter une partition</summary>
 <p>Fichier Guitar Pro (.gp, .gpx, .gp5…), MusicXML ou MIDI : tous les instruments sont repris. PDF de tablature d'Ultimate Guitar : la partie affichée est reprise et posée sur le morceau du même nom.</p>
@@ -127,7 +128,7 @@ summary{cursor:pointer;min-height:44px;font-weight:600;padding-block:10px}
 </style>
 <div class="w" id="grid"></div>
 <div id="set"><div class="w row">
-<label id="partl">Tu joues<select id="part"><option value="b">Les deux mains</option><option value="l">La main gauche, la page joue la mélodie</option><option value="r">La mélodie, la page joue la main gauche</option></select></label>
+<label id="partl">Tu joues<select id="part"><option value="b">Les deux mains</option><option value="l">La main gauche, le groupe joue tout le reste</option><option value="r">La mélodie, la page joue la main gauche</option></select></label>
 <label>Main droite montrée<select id="droite"><option value="mel">Gamme et mélodie</option><option value="gam">Gamme seule, pour improviser</option></select></label>
 <label>Le piano joué par la page sort<select id="son"><option value="piano">Du piano, dès qu'il est relié</option><option value="page">De cet appareil</option></select></label>
 <label>Vitesse<select id="vit"><option value="0.5">Très lente</option><option value="0.75">Lente</option><option value="1">Normale</option></select></label>

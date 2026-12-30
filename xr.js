@@ -76,7 +76,8 @@ export async function enter(api){
       text(v.now,60,320,v.now.length>7?96:150,'#fbf1e4','left',600,'Bodoni Moda,Georgia,serif',640);text(v.hint,64,392,34,'#ffc3ad','left',600,undefined,640);
       if(v.next.length){text('Ensuite',760,210,28,'#e2bfb9','left',400);v.next.forEach((n,i)=>text(n,760,268+i*(i?52:0)+(i?8:0),i?38:58,i?'#e2bfb9':'#fbf1e4','left',600,undefined,420))}
       if(v.cue){for(let i=0;i<4;i++){g.beginPath();g.arc(76+i*46,444,15,0,7);g.strokeStyle='#fbf1e4';g.lineWidth=4;g.stroke();const w=v.dots==='wait';if(w||v.dots===0||i>=v.dots){g.fillStyle=w?'#ff6a45':'#fbf1e4';g.fill()}}text(v.cue,272,456,34,'#fbf1e4','left',600)}
-      else if(v.nomel)text('Pas de mélodie : ajoute le PDF de la voix sur le téléphone.',64,456,28,'#b3deff','left',400,undefined,900);
+      else if(v.nomel)text('Pas de mélodie : ajoute le PDF de la voix sur le téléphone.',64,456,28,'#b3deff','left',400,undefined,780);
+      if(v.part&&!v.mode)btn(870,416,334,72,v.part==='l'?'Main gauche seule':v.part==='r'?'Main droite seule':'Deux mains',()=>api.part());
       const on=v.mode;btn(36,506,300,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=346;for(const [t,f,w] of [['Écouter',()=>api.demo(),180],['Début',()=>api.again(),134],['Scène',()=>{edit=true;if(crewOn)crewLoad()},206],['Calage',()=>{fine=true},156],['Quitter',()=>ses.end(),152]]){btn(x,506,w,84,t,f);x+=w+6}
       g.fillStyle='#ffffff22';g.fillRect(36,602,PW-72,6);g.fillStyle='#ff6a45';g.fillRect(36,602,(PW-72)*v.frac,6);
     }
