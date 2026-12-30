@@ -36,6 +36,8 @@ export class Synth{
       node.connect(g).connect(dest||this.out);src.start(t);src.stop(t+Math.max(at,e)+re*1.4);
       const h={g,src};this.live.add(h);src.onended=()=>{this.live.delete(h);g.disconnect()}}
   }
+  /* note tenue tant que la touche est enfoncée : renvoie la fonction qui la relâche */
+  hold(prog,n,vel,dest){const k=[...this.live];this.play(prog,false,n,vel,0,14,dest);const mine=[...this.live].filter(h=>!k.includes(h));mine.forEach(h=>this.live.delete(h));return()=>{const t=this.ac.currentTime;for(const h of mine)try{h.g.gain.cancelScheduledValues(t);h.g.gain.setTargetAtTime(0,t,.09);h.src.stop(t+.7)}catch{}}}
   hush(){const t=this.ac.currentTime;for(const h of this.live){try{h.g.gain.cancelScheduledValues(t);h.g.gain.setTargetAtTime(0,t,.04);h.src.stop(t+.25)}catch{}}}
 }
 const ADD={8:13500,48:0,51:0,52:0,34:-12000,35:-12000,36:-12000,37:0,38:-12000};

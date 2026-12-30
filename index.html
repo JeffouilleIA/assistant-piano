@@ -95,6 +95,8 @@ header .w{padding-block:0;flex-wrap:nowrap}header{padding-block:4px}h1{display:n
 <p>Fichier Guitar Pro (.gp, .gpx, .gp5…), MusicXML ou MIDI : tous les instruments sont repris. PDF de tablature d'Ultimate Guitar : la partie affichée est reprise et posée sur le morceau du même nom.</p>
 <label class="btn main" for="file">Choisir un fichier</label><input id="file" type="file" multiple accept=".gp,.gp3,.gp4,.gp5,.gpx,.gtp,.musicxml,.mxl,.xml,.mid,.midi,.pdf,application/pdf,audio/midi,application/octet-stream">
 <p id="imp" role="status"></p></details>
+<details id="moib" open><summary>Mon piano</summary><div class="row opts"><label class="chk"><input type="checkbox" id="moi"> M'entendre jouer dans l'application</label><label>Volume de mon piano<input id="volmoi" type="range" min="0" max="2" step="0.05"></label></div>
+<p>Pour ton piano en mode silencieux, ou pour t'entendre dans le casque avec le groupe. Si tu entends chaque note en double, décoche.</p></details>
 <details id="groupe" open><summary>Le groupe</summary><div class="row" id="mus"></div>
 <p id="nomus">Aucun instrument pour ce morceau. Ajoute le PDF d'un instrument, ou active l'accompagnement automatique.</p>
 <div class="row"><label class="chk"><input type="checkbox" id="auto"> Compléter avec un accompagnement automatique (notes qui ne sont pas dans la partition)</label></div>

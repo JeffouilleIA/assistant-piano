@@ -103,6 +103,102 @@ Dm Bb Gm7 Asus4:2 A7:2
 Dm Bb Gm7 Asus4:2 A7:2
 Dm Bb Gm7 Asus4:2 A7:2
 Dm`},
+{id:'marche-seul',t:'Je marche seul',bpm:135,g:`[Intro]
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2
+[Couplet 1]
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm:1 Bb:1 Cm:2 Ab:2 Bb:2
+Cm:1 Bb:1 Cm:2 Ab:2 Bb:2
+[Pont 1]
+C G/B Am F
+C G/B Am F
+C/G:2 G:2 A
+[Refrain 1]
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2 G A
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2
+G:1 A:3 D Dsus4
+[Couplet 2]
+Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm Ab:2 Bb:2 Cm Ab:2 Bb:2
+Cm:1 Bb:1 Cm:2 Ab:2 Bb:2
+Cm:1 Bb:1 Cm:2 Ab:2 Bb:2
+[Pont 2]
+C G/B Am F
+C G/B Am F
+C/G:2 G:2 A
+[Refrain 2]
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2
+G:1 A:3
+Dm Bb:2 C:2
+Dm Bb:1 C:1 A:2
+[Refrain 3]
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2 G A
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2
+G:1 A:3 D:2 A:2
+[Refrain final]
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 G:1 A:1
+D:2 A:2 Bm:2 A:2
+G A D`},
+{id:'envole-moi',t:'Envole-moi',bpm:113,g:`[Intro]
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 Bm
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 Bm
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 Bm
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 Bm
+Bm
+[Couplet 1]
+Bm:3 A:1 Bm:3 A:1 G:2 A:2 Bm
+Bm:3 A:1 Bm:3 A:1 G:2 A:2 Bm:3 A:1
+Bm:3 A:1 Bm G:2 A:2 Bm:3 A:1
+Bm:3 A:1 Bm G:2 A:2 B
+A G F#
+[Refrain 1]
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B Bm:3 A:1
+[Couplet 2]
+Bm:3 A:1 Bm:3 A:1 G:2 A:2 Bm
+Bm:3 A:1 Bm:3 A:1 G:2 A:2 Bm:3 A:1
+Bm:3 A:1 Bm G:2 A:2 Bm:3 A:1
+Bm:3 A:1 Bm G:2 A:2 B
+A G F#
+[Refrain 2]
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B Bm
+[Instrumental]
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 Bm
+Bm:2 Bm/A:2 Bm:2 Bm/A:2 G:2 A:2 B
+A G F#
+[Refrain de fin]
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B
+[Fin]
+Em C Am C:2 D:2
+Em C Am C:2 D:2
+A Em B Em:8`},
 {id:'kaas',t:'Il me dit que je suis belle',g:`[Intro]
 Db Dbmaj7 Bbm7 Ebsus4
 [Couplet 1]
@@ -553,7 +649,13 @@ addEventListener('keydown',e=>{if(free||/INPUT|TEXTAREA|SELECT/.test(e.target.ta
 /* MIDI */
 let linked=false,midiIn=false;
 const say=t=>{$('help').hidden=!t;$('helpt').textContent=t||''};
-function msg(s,n,v,far){const c=s&0xf0;if(!far&&(c===0x90||c===0x80))link.send({n:[s,n,v]});if(c===0x90&&v){if(!$("help").hidden)say("");noteOn(n,v/127)}else if(c===0x80||c===0x90)noteOff(n)}
+/* s'entendre jouer : l'application sonne chaque touche du piano, avec la pédale. Si le casque est relié, c'est lui qui sonne. */
+let me=null,pedal=false;const mine=new Map(),kept=new Set();
+async function myReady(){if(opt.moi===false)return;try{await sounds();if(!me){me=ctx().createGain();me.connect(room())}me.gain.value=+(opt.volmoi??1)*1.5}catch{}}
+function myNote(n,v){if(opt.moi===false||link.role==='host'&&link.conns.size)return;myOff(n,true);if(!me||!synth){myReady();tone(n,0,v,.9);return}mine.set(n,synth.hold(0,n,.12+v*.88,me))}
+function myOff(n,now){if(pedal&&!now){if(mine.has(n))kept.add(n);return}kept.delete(n);mine.get(n)?.();mine.delete(n)}
+function myPedal(on){pedal=on;if(!on)for(const n of [...kept])if(held.has(n))kept.delete(n);else myOff(n,true)}
+function msg(s,n,v,far){const c=s&0xf0;if(!far&&(c===0x90||c===0x80||c===0xb0&&n===64))link.send({n:[s,n,v]});if(c===0xb0){if(n===64)myPedal(v>=64);return}if(c===0x90&&v)myNote(n,v/127);else if(c===0x80||c===0x90)myOff(n);if(c===0x90&&v){if(!$("help").hidden)say("");noteOn(n,v/127)}else if(c===0x80||c===0x90)noteOff(n)}
 function hook(a){
   midiOut=[...(a.outputs?.values()||[])].find(o=>o.state==='connected'&&!/through/i.test(o.name))||null;
   const ins=[...a.inputs.values()].filter(i=>i.state==='connected');
@@ -662,7 +764,8 @@ const link=new Link({
   onnote:a=>msg(...a,true),
   onsongs:async d=>{let n=0;for(const p of d.packs||[]){if(JSON.stringify(packs[p.id])!==JSON.stringify(p)){await keep(p);n++}}for(const k in d.songs||{})store.songs[k]=d.songs[k];save();if(!mode){const i=song?.id;pick(i&&list().some(s=>s.id===i)?i:BASE[0].id)}},
   onstatus:t=>{$('lks').textContent=t;$('state').textContent=linked||midiIn?$('state').textContent:link.piano?'Piano relié par le téléphone':'Piano non branché';bump()}});
-const tellLink=()=>link.tell();
+const tellLink=()=>{link.tell();if(linked||midiIn)myReady()};
+$('moi').checked=opt.moi!==false;$('volmoi').value=opt.volmoi??1;$('moi').onchange=()=>{opt.moi=$('moi').checked;store.opt=opt;save();if(opt.moi)myReady();else for(const n of [...mine.keys()])myOff(n,true)};$('volmoi').oninput=()=>{opt.volmoi=$('volmoi').value;if(me)me.gain.value=opt.volmoi*1.5;store.opt=opt;save()};
 $('share').onclick=()=>{awake();link.host();$('code').textContent=link.code.replace(/(...)(...)/,'$1 $2');$('codeb').hidden=false};
 $('join').onclick=()=>{const c=$('codei').value.replace(/\D/g,'');if(c.length!==6){$('lks').textContent='Le code comporte six chiffres.';return}link.join(c)};
 if(link.saved)$('codei').value=link.saved;
@@ -676,7 +779,7 @@ const api={colors:()=>colors(21,108).m,rev:()=>rev,isB,held:n=>held.has(n)||auto
   cast:()=>{const c={Batterie:false,Basse:false,Guitare:false,Cordes:false};if(free)return c;const {real,gen}=players();for(const w of gen)c[w]=!muted(w);for(const k of real){const p=partOf({drum:k.drum,prog:k.prog,who:k.name});if(p&&!muted(k.name))c[p]=true}return c},
   space:setSpace,clap,hall:setHall,
   song:d=>{const l=[...list().map(s=>s.id),'libre'],i=l.indexOf(free?'libre':song.id);pick(l[(i+d+l.length)%l.length])},stop:()=>{stop();paint()}};
-$('ar').onclick=async()=>{$('ar').disabled=true;$('lks').textContent='Ouverture de la réalité augmentée…';try{const {enter}=await import('./xr.js');await enter(api);$('lks').textContent=''}catch(e){console.warn(e);$('lks').textContent="La réalité augmentée n'a pas pu s'ouvrir. ("+(e.message||e.name)+')'}$('ar').disabled=false};
+$('ar').onclick=async()=>{myReady();$('ar').disabled=true;$('lks').textContent='Ouverture de la réalité augmentée…';try{const {enter}=await import('./xr.js');await enter(api);$('lks').textContent=''}catch(e){console.warn(e);$('lks').textContent="La réalité augmentée n'a pas pu s'ouvrir. ("+(e.message||e.name)+')'}$('ar').disabled=false};
 navigator.xr?.isSessionSupported('immersive-ar').then(ok=>{if(ok){$('ar').hidden=false;$('onq').hidden=false;$('casque').open=true}}).catch(()=>{});
 if(link.saved&&navigator.xr)navigator.xr.isSessionSupported('immersive-ar').then(ok=>ok&&link.join(link.saved)).catch(()=>{});
 

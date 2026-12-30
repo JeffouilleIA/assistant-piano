@@ -198,7 +198,11 @@ function tab(pages,base){
   let bars=[],lens=[];M.forEach((m,i)=>{const c=(M[i+1]?.n??nb+1)-m.n;for(let k=0;k<c;k++){bars.push(m.t0+k*m.sig);lens.push(m.sig)}});
   /* reprises : les mesures entre les deux doubles barres pointées sont recopiées */
   const rep=(m,end)=>m.g.T.some(x=>(cp(x)===0xe043||cp(x)===0xe044)&&x.y<m.ys[0]+m.sp&&x.y>m.ys.at(-1)-m.sp&&(end?x.x>m.x1-2.2*m.sp&&x.x<m.x1+.3*m.sp:x.x>m.x0-.3*m.sp&&x.x<m.x0+2.2*m.sp));
-  const order=[];let st=0;M.forEach((m,i)=>{const a=m.n-1,b=(M[i+1]?.n??nb+1)-1;if(rep(m,false))st=a;for(let k=a;k<b;k++)order.push(k);if(rep(m,true)){const c=m.g.T.concat(m.g.L).map(x=>Math.abs(x.x+x.w/2-m.x1)<4*m.sp&&x.y>m.ys[0]&&x.y<m.ys[0]+5*m.sp&&x.s.match(/^[x×]\s?(\d+)$/i)).find(Boolean),n=c?+c[1]:2;for(let r=1;r<n;r++)for(let k=st;k<b;k++)order.push(k);st=b}});
+  /* fins multiples : crochet « 1 », « 2 »… au-dessus de la portée */
+  const volta={};M.forEach((m,i)=>{for(const h of m.g.H){if(h.lw>m.sp*.2||h.w<m.sp*3||h.y0<m.ys[0]+m.sp*.8||h.y0>m.ys[0]+m.sp*5||Math.abs(h.x0-m.x0)>m.sp*1.5)continue;const n=m.g.T.find(x=>/^[1-9]\.?$/.test(x.s)&&x.x>=h.x0-m.sp*.3&&x.x<h.x0+m.sp*1.6&&x.y<h.y0&&x.y>h.y0-m.sp*2.2);if(!n)continue;for(const q of M)if(q.pi===m.pi&&Math.abs(q.ys[0]-m.ys[0])<m.sp&&q.x0>=m.x0-2&&q.x0<h.x1-m.sp)volta[q.n-1]=parseInt(n.s)}});
+  /* le crochet s'étend jusqu'à la barre de reprise, même s'il n'est dessiné que sur la première mesure */
+  {let v=0;M.forEach((m,i)=>{const k=m.n-1;if(volta[k])v=volta[k];else if(v)volta[k]=v;if(rep(m,true))v=0;else if(v&&!M.slice(i).some(q=>rep(q,true)))v=0})}
+  const order=[];let st=0;M.forEach((m,i)=>{const a=m.n-1,b=(M[i+1]?.n??nb+1)-1;if(rep(m,false))st=a;for(let k=a;k<b;k++)order.push(k);if(rep(m,true)){const c=m.g.T.concat(m.g.L).map(x=>Math.abs(x.x+x.w/2-m.x1)<4*m.sp&&x.y>m.ys[0]&&x.y<m.ys[0]+5*m.sp&&x.s.match(/^[x×]\s?(\d+)$/i)).find(Boolean),n=c?+c[1]:2;for(let r=1;r<n;r++)for(let k=st;k<b;k++)if(!volta[k]||volta[k]===r+1)order.push(k);st=b}});
   let evs=ev,sx=secs,tp=tempo;
   if(order.length>bars.length){const nbars=[],nl=[];evs=[];sx=[];tp=[];let at=0,seen=new Set();for(const k of order){const a=bars[k],z=a+lens[k],d=at-a;for(const e of ev)if(e[0]>=a-.001&&e[0]<z-.001)evs.push([r3(e[0]+d),e[1],e[2],e[3]]);for(const q of tempo)if(q[0]>=a-.001&&q[0]<z-.001)tp.push([q[0]+d,q[1]]);if(!seen.has(k))for(const q of secs)if(q[0]>=a-.001&&q[0]<z-.001)sx.push([q[0]+d,q[1]]);seen.add(k);nbars.push(at);nl.push(lens[k]);at+=lens[k]}bars=nbars;lens=nl}
   const end=bars.at(-1)+lens.at(-1);evs.sort((a,b)=>a[0]-b[0]);
