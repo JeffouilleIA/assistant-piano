@@ -1,0 +1,114 @@
+/* Réalité augmentée : les couleurs se posent sur les vraies touches du piano.
+   Repère du clavier : origine au centre du La le plus grave, x vers les aigus, y vers le haut, z vers le pianiste. */
+import * as T from './vendor/three.min.mjs';
+const W=.0235,FRONT=.03,mod=n=>((n%12)+12)%12,isB=n=>[1,3,6,8,10].includes(mod(n));
+const WI={};{let i=0;for(let n=21;n<=108;n++)if(!isB(n))WI[n]=i++}
+const OFF={1:-.0035,3:.0035,6:-.0045,8:0,10:.0045},keyX=n=>isB(n)?WI[n-1]*W+W/2+OFF[mod(n)]:WI[n]*W;
+const COL={chord:'#ff5a30',opt:'#ffc3ad',gam:'#8df0a0',m0:'#0b2fd0',m1:'#2f74f2',m2:'#6fb0ff',m3:'#b3e2ff',held:'#a02be0'};
+const mem=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
+
+export async function enter(api){
+  api.ctx();
+  const ses=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking','anchors']});
+  const rd=new T.WebGLRenderer({antialias:true,alpha:true});rd.xr.enabled=true;rd.xr.setReferenceSpaceType('local-floor');rd.setClearColor(0,0);
+  await rd.xr.setSession(ses);
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(),kb=new T.Group(),nud=new T.Group();sc.add(kb);kb.add(nud);kb.visible=false;kb.matrixAutoUpdate=false;
+
+  /* plaques colorées sur les touches et étiquettes au fond du clavier */
+  const rr=(w,h,r)=>{const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return new T.ShapeGeometry(s,4)};
+  const gW=rr(.0205,.046,.003),gB=rr(.0092,.058,.002),mats={};for(const c in COL)mats[c]=new T.MeshBasicMaterial({color:COL[c],transparent:true,opacity:c==='gam'?.5:c==='opt'?.65:.88,depthWrite:false});
+  const plates={};for(let n=21;n<=108;n++){const b=isB(n),m=new T.Mesh(b?gB:gW,mats.gam);m.rotation.x=-Math.PI/2;m.position.set(keyX(n),b?.0135:.0015,b?FRONT-.052-.031:FRONT-.026);m.visible=false;m.renderOrder=2;nud.add(m);plates[n]=m}
+  const tags=new Map(),gT=new T.PlaneGeometry(.026,.03);
+  const tagMat=(txt,c)=>{const k=txt+c;if(tags.has(k))return tags.get(k);const e=document.createElement('canvas');e.width=104;e.height=120;const g=e.getContext('2d');g.fillStyle=COL[c];g.beginPath();g.roundRect(2,2,100,96,16);g.fill();g.beginPath();g.moveTo(38,96);g.lineTo(66,96);g.lineTo(52,118);g.fill();
+    g.fillStyle=['m0','m1','held'].includes(c)?'#fff':'#14060a';g.textAlign='center';g.textBaseline='middle';const x2=txt.includes('×2'),s=txt.replace(' ×2','');g.font='700 '+(s.length>3?38:46)+'px system-ui,sans-serif';g.fillText(s,52,x2?38:52);if(x2){g.font='700 26px system-ui';g.fillText('×2',52,76)}
+    const t=new T.CanvasTexture(e);t.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false});tags.set(k,m);return m};
+  const pool=[];for(let i=0;i<10;i++){const m=new T.Mesh(gT,mats.gam);m.visible=false;m.renderOrder=3;m.rotation.x=-.25;nud.add(m);pool.push(m)}
+
+  /* les mains cachent les couleurs, comme de vraies mains */
+  const occ=new T.InstancedMesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({colorWrite:false}),120);occ.frustumCulled=false;occ.renderOrder=0;occ.count=0;sc.add(occ);
+
+  /* tableau */
+  const PW=1240,PH=620,cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const g=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+  const pan=new T.Mesh(new T.PlaneGeometry(.66,.33),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));pan.renderOrder=4;sc.add(pan);
+  const dot=new T.Mesh(new T.CircleGeometry(.006,20),new T.MeshBasicMaterial({color:'#ffffff',depthTest:false,transparent:true}));dot.renderOrder=6;dot.visible=false;sc.add(dot);
+  let regs=[],hot=null,step='a',pts=[],fine=false,sig='',msg='',placed=false;
+  const btn=(x,y,w,h,t,f,main)=>{const id=t+x;regs.push({x,y,w,h,f,id});g.fillStyle=main?'#fbf1e4':hot===id?'#8a3a4c':'#5a1a2a';g.beginPath();g.roundRect(x,y,w,h,18);g.fill();g.fillStyle=main?'#2a0810':'#fbf1e4';g.font='600 32px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x+w/2,y+h/2+1,w-16)};
+  const text=(t,x,y,s,c='#fbf1e4',al='left',w=600,f='system-ui,sans-serif',mw)=>{g.fillStyle=c;g.font=w+' '+s+'px '+f;g.textAlign=al;g.textBaseline='alphabetic';g.fillText(t,x,y,mw)};
+  function draw(){
+    const v=api.view();regs=[];g.clearRect(0,0,PW,PH);g.fillStyle='#2a0810ee';g.beginPath();g.roundRect(0,0,PW,PH,36);g.fill();
+    if(step!=='go'){
+      text('Caler les couleurs sur ton clavier',PW/2,84,46,'#fbf1e4','center');
+      const A=step==='a',end=A?'la touche blanche tout à gauche':'la touche blanche tout à droite';
+      text(A?'1 sur 2':'2 sur 2',PW/2,150,34,'#e2bfb9','center',600);
+      text(v.keys?'Joue '+end:'Pose l\'index droit sur '+end,PW/2,240,44,'#fbf1e4','center');
+      text(v.keys?'avec un seul index, au bord de la touche.':'puis pince les doigts de la main gauche.',PW/2,300,36,'#e2bfb9','center',400);
+      if(!v.keys)text('Avec une manette : pose sa pointe sur la touche, puis gâchette.',PW/2,356,32,'#e2bfb9','center',400);
+      if(msg)text(msg,PW/2,430,34,'#ffc2ae','center',600);
+      if(!A)btn(330,500,270,84,'Recommencer',()=>{step='a';pts=[];msg=''});btn(A?485:640,500,270,84,'Quitter',()=>ses.end());
+    }else if(fine){
+      text('Ajuster le calage',PW/2,84,46,'#fbf1e4','center');text('Chaque appui déplace les couleurs de 2 millimètres.',PW/2,146,32,'#e2bfb9','center',400);
+      const mv=(x,y,z)=>()=>{nud.position.x+=x;nud.position.y+=y;nud.position.z+=z;savePose()};
+      [['Gauche',-.002,0,0],['Droite',.002,0,0],['Plus haut',0,.002,0],['Plus bas',0,-.002,0],['Vers moi',0,0,.002],['Vers le fond',0,0,-.002]].forEach(([t,x,y,z],i)=>btn(60+(i%3)*380,200+(i/3|0)*120,360,96,t,mv(x,y,z)));
+      btn(60,490,550,96,'Refaire le calage',()=>{fine=false;step='a';pts=[];msg='';kb.visible=false});btn(630,490,550,96,'C\'est bon',()=>{fine=false},1);
+    }else{
+      btn(36,30,84,76,'‹',()=>api.song(-1));text(v.title,PW/2,84,44,'#fbf1e4','center',600,undefined,900);btn(PW-120,30,84,76,'›',()=>api.song(1));
+      text(v.sec,PW/2,140,30,'#e2bfb9','center',400);
+      text(v.now,60,320,v.now.length>7?96:150,'#fbf1e4','left',600,'Bodoni Moda,Georgia,serif',640);text(v.hint,64,392,34,'#ffc3ad','left',600,undefined,640);
+      if(v.next.length){text('Ensuite',760,210,28,'#e2bfb9','left',400);v.next.forEach((n,i)=>text(n,760,268+i*(i?52:0)+(i?8:0),i?38:58,i?'#e2bfb9':'#fbf1e4','left',600,undefined,420))}
+      if(v.cue){for(let i=0;i<4;i++){g.beginPath();g.arc(76+i*46,444,15,0,7);g.strokeStyle='#fbf1e4';g.lineWidth=4;g.stroke();const w=v.dots==='wait';if(w||v.dots===0||i>=v.dots){g.fillStyle=w?'#ff6a45':'#fbf1e4';g.fill()}}text(v.cue,272,456,34,'#fbf1e4','left',600)}
+      else if(v.prop)text('En bleu : une idée de mélodie, pas l\'air de la chanson.',64,456,28,'#b3deff','left',400,undefined,900);
+      const on=v.mode;btn(36,506,330,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=382;for(const [t,f,w] of [['Écouter',()=>api.demo(),190],['Début',()=>api.again(),150],['‹ Accord',()=>api.back(),160],['Calage',()=>{fine=true},150],['Quitter',()=>ses.end(),160]]){btn(x,506,w,84,t,f);x+=w+6}
+      g.fillStyle='#ffffff22';g.fillRect(36,602,PW-72,6);g.fillStyle='#ff6a45';g.fillRect(36,602,(PW-72)*v.frac,6);
+    }
+    tex.needsUpdate=true}
+
+  /* calage */
+  const ref=()=>rd.xr.getReferenceSpace();let anchor=null,wantAnchor=false;
+  function solve(){
+    let [a,b]=pts;if(keyX(a.n)>keyX(b.n))[a,b]=[b,a];const dx=keyX(b.n)-keyX(a.n),d=b.p.clone().sub(a.p);d.y=0;const L=d.length();
+    if(Math.abs(L-dx)>Math.max(.05,dx*.05)){msg='Mesure incohérente ('+Math.round(L*100)+' cm au lieu de '+Math.round(dx*100)+'). On recommence.';step='a';pts=[];return}
+    const X=d.normalize(),Y=new T.Vector3(0,1,0),Z=new T.Vector3().crossVectors(X,Y),mid=a.p.clone().add(b.p).multiplyScalar(.5),o=mid.addScaledVector(X,-(keyX(a.n)+keyX(b.n))/2);
+    kb.matrix.makeBasis(X,Y,Z).setPosition(o);kb.matrixWorldNeedsUpdate=true;nud.position.set(0,0,0);step='go';msg='';fine=true;anchor=null;wantAnchor=true;setPanel()}
+  function savePose(){mem('ap-cale',{nud:nud.position.toArray(),uuid:anchor?.uuid||null})}
+  function setPanel(){kb.visible=true;nud.add(pan);pan.position.set(25.5*W,.33,FRONT-.14);pan.rotation.set(-.18,0,0)}
+  async function mkAnchor(fr){wantAnchor=false;if(!fr.createAnchor)return;const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();kb.matrix.decompose(p,q,s);
+    try{const a=await fr.createAnchor(new XRRigidTransform({x:p.x,y:p.y,z:p.z},{x:q.x,y:q.y,z:q.z,w:q.w}),ref());const old=mem('ap-cale')?.uuid;let uuid=null;try{uuid=await a.requestPersistentHandle()}catch{}anchor={a,uuid};if(old&&old!==uuid)ses.deletePersistentAnchor?.(old).catch(()=>{});savePose()}catch{}}
+  const sv=mem('ap-cale');if(sv?.uuid&&ses.restorePersistentAnchor)ses.restorePersistentAnchor(sv.uuid).then(a=>{if(step==='a'&&!pts.length){anchor={a,uuid:sv.uuid};nud.position.fromArray(sv.nud||[0,0,0]);step='go'}}).catch(()=>{});
+  const capture=(p,n)=>{if(step==='a'){pts=[{p:p.clone(),n:n??21}];step='b';msg=''}else if(step==='b'){const m=n??108;if(Math.abs(keyX(m)-keyX(pts[0].n))<.4){msg='Joue une touche bien plus loin, tout à droite.';return}pts.push({p:p.clone(),n:m});solve()}};
+
+  /* entrées : rayon et pincement, manettes, ou doigt posé sur le tableau */
+  const ray=new T.Raycaster(),tip={left:null,right:null},poke={left:false,right:false},v3=new T.Vector3(),M=new T.Matrix4(),S=new T.Vector3(),Q0=new T.Quaternion();
+  const uvReg=uv=>regs.find(r=>{const x=uv.x*PW,y=(1-uv.y)*PH;return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h});
+  const press=r=>{if(!r)return;r.f();sig=''};
+  const aim=(fr,src)=>{const p=src.targetRaySpace&&fr.getPose(src.targetRaySpace,ref());if(!p)return null;M.fromArray(p.transform.matrix);ray.ray.origin.setFromMatrixPosition(M);ray.ray.direction.set(0,0,-1).transformDirection(M);return ray.intersectObject(pan,false)[0]||null};
+  ses.addEventListener('select',e=>{const h=aim(e.frame,e.inputSource),r=h&&uvReg(h.uv);if(r)return press(r);
+    if(step==='go'||api.view().keys&&e.inputSource.hand)return;
+    if(e.inputSource.hand){if(e.inputSource.handedness==='left'&&tip.right)capture(tip.right)}else{const p=e.frame.getPose(e.inputSource.targetRaySpace,ref());if(p)capture(v3.copy(p.transform.position))}});
+  let seen=api.lastNote(),r0=-1,tk=0;
+  rd.setAnimationLoop((t,fr)=>{
+    if(!fr)return;const vp=fr.getViewerPose(ref());
+    if(!placed&&vp){placed=true;M.fromArray(vp.transform.matrix);const p=new T.Vector3().setFromMatrixPosition(M),f=new T.Vector3(0,0,-1).transformDirection(M);f.y=0;f.normalize();if(step!=='go'){pan.position.copy(p).addScaledVector(f,.75);pan.position.y=p.y-.05;pan.lookAt(p.x,pan.position.y,p.z)}}
+    if(step!=='go'&&pan.parent!==sc){pan.getWorldPosition(v3);pan.getWorldQuaternion(Q0);sc.add(pan);pan.position.copy(v3);pan.quaternion.copy(Q0)}
+    /* mains */
+    let c=0;tip.left=tip.right=null;
+    for(const s of ses.inputSources){if(!s.hand)continue;let prev=null,pr=0,i=0;for(const j of s.hand.values()){const p=fr.getJointPose?.(j,ref());if(!p){prev=null;i++;continue}const q=p.transform.position,r=Math.max(.007,(p.radius||.008)*1.08);if(c<119){occ.setMatrixAt(c++,M.compose(v3.set(q.x,q.y,q.z),Q0.identity(),S.setScalar(r)));if(prev&&![5,10,15,20].includes(i)&&c<119)occ.setMatrixAt(c++,M.compose(v3.set((q.x+prev.x)/2,(q.y+prev.y)/2,(q.z+prev.z)/2),Q0,S.setScalar((r+pr)/2)))}prev=q;pr=r;i++}
+      const it=fr.getJointPose?.(s.hand.get('index-finger-tip'),ref());if(it&&s.handedness!=='none')tip[s.handedness]=new T.Vector3().copy(it.transform.position)}
+    occ.count=c;occ.instanceMatrix.needsUpdate=true;
+    if(anchor&&step==='go'){const p=fr.getPose(anchor.a.anchorSpace,ref());if(p){kb.matrix.fromArray(p.transform.matrix);kb.matrixWorldNeedsUpdate=true;if(pan.parent!==nud||!kb.visible)setPanel()}}
+    if(wantAnchor)mkAnchor(fr);
+    /* calage : la note jouée donne la touche, l'index donne l'endroit */
+    const ln=api.lastNote();if(ln&&ln!==seen){seen=ln;if(step!=='go'){const X=new T.Vector3(1,0,0);if(vp)X.transformDirection(new T.Matrix4().fromArray(vp.transform.matrix));const p=['right','left'].map(h=>tip[h]).filter(Boolean).sort((a,b)=>(a.dot(X)-b.dot(X))*(ln.n<64?1:-1))[0];if(p)capture(p,ln.n);else msg='Je ne vois pas ta main. Pose les manettes et regarde ta main.'}}
+    /* doigt sur le tableau, curseur */
+    dot.visible=false;hot=null;pan.updateWorldMatrix(true,false);const inv=M.copy(pan.matrixWorld).invert().clone();
+    for(const h of ['left','right'])if(tip[h]){v3.copy(tip[h]).applyMatrix4(inv);const uv={x:v3.x/.66+.5,y:v3.y/.33+.5},r=uvReg(uv);if(Math.abs(v3.z)<.035&&r)hot=r.id;if(!poke[h]&&v3.z<.008&&v3.z>-.04&&r){poke[h]=true;press(r)}else if(v3.z>.03||v3.z<-.08)poke[h]=false}
+    for(const s of ses.inputSources){const h=aim(fr,s);if(h){const r=uvReg(h.uv);if(r){hot=r.id;dot.visible=true;dot.position.copy(h.point);dot.quaternion.copy(pan.getWorldQuaternion(new T.Quaternion()))}}}
+    /* couleurs */
+    if(api.rev()!==r0||step!=='go'&&tk%30===0||fine&&tk%30===0){r0=api.rev();const m=step==='go'?api.colors():new Map();let k=0;
+      for(let n=21;n<=108;n++){const q=m.get(n),h=api.held(n),p=plates[n];p.visible=!!(q||h);if(p.visible)p.material=mats[h?'held':q.c];
+        if(q&&q.c!=='gam'&&k<pool.length){const g2=pool[k++];g2.visible=true;g2.material=tagMat(api.name(n)+(q.x?' ×2':''),q.c);const first=q.c==='m0'||q.c==='chord';g2.scale.setScalar(first?1.2:q.c==='opt'?.85:.95);g2.position.set(keyX(n),isB(n)?.072:.036,FRONT-.15);g2.renderOrder=first?4:3}}
+      for(;k<pool.length;k++)pool[k].visible=false}
+    if(tk++%4===0){const v=JSON.stringify([api.view(),step,fine,msg,hot]);if(v!==sig){sig=v;draw()}}
+    rd.render(sc,cam)});
+  const dbg=globalThis.__xr={kb,nud,pan,plates,pool,regs:()=>regs,step:()=>step,press:t=>press(regs.find(r=>r.id.startsWith(t))),scene:sc,rd,capture};
+  await new Promise(y=>ses.addEventListener('end',()=>{rd.setAnimationLoop(null);rd.dispose();globalThis.__xr=null;y()},{once:true}));
+}
