@@ -1,6 +1,7 @@
 import {readScore,mono} from './score.js';
 import {Synth,Follower,arrange} from './band.js';
 import {Link} from './link.js';
+import {partOf} from './pupitres.js';
 const $=i=>document.getElementById(i), mod=n=>((n%12)+12)%12;
 /* Mélodies du domaine public : note:temps, écrites en do puis placées à droite du clavier */
 const BASE=[
@@ -301,7 +302,13 @@ async function sounds(){
   const a=ctx();if(!band){band=a.createGain();band.gain.value=+opt.vol;band.connect(room())}
   synth??=await Synth.load(a,band,'./vendor/sonivox.sf2');return synth}
 const PAN={Batterie:-.15,Basse:.1,Guitare:-.55,Cordes:.5};
-function chan(w){if(!gains[w]){const a=ctx(),g=a.createGain(),p=a.createStereoPanner();p.pan.value=PAN[w]??((w.length*37%11)/10-.5)*.9;g.connect(p).connect(band);gains[w]=g}gains[w].gain.value=muted(w)?0:1;return gains[w]}
+/* en réalité augmentée, chaque pupitre sonne là où se tient son musicien */
+let space=null;
+function chan(w,pt){
+  if(!gains[w]){const a=ctx(),g=a.createGain();let p;if(space&&space[pt]){p=a.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=1.8;p.rolloffFactor=.7;gains[w]={g,p,pt};aimPan(gains[w])}else{p=a.createStereoPanner();p.pan.value=PAN[w]??((w.length*37%11)/10-.5)*.9;gains[w]={g,p}}g.connect(p).connect(band)}
+  gains[w].g.gain.value=muted(w)?0:1;return gains[w].g}
+const aimPan=x=>{const v=space?.[x.pt];if(v&&x.p.positionX){x.p.positionX.value=v[0];x.p.positionY.value=v[1];x.p.positionZ.value=v[2]}};
+function setSpace(m){const was=!!space;space=m;if(was!==!!m){for(const w in gains){gains[w].g.disconnect();delete gains[w]}}else for(const w in gains)aimPan(gains[w])}
 const mkey=w=>(song.pack?song.id:'*')+'|'+w,isPiano=k=>!k.drum&&(k.prog<8||/piano|keys|clavier/i.test(k.name));
 const muted=w=>{const m=opt.mute[mkey(w)];if(m!=null)return m;const k=song.pack?.tracks.find(k=>k.name===w);return !!k&&isPiano(k)};
 const bpmAt=t=>{const b=song.pack?.bpm||[[0,song.bpm||(song.m?90:100)]];let v=b[0][1];for(const x of b)if(x[0]<=t+.01)v=x[1];return v};
@@ -336,9 +343,9 @@ async function start(m='band'){
   if(!ck.size)flat.forEach((x,i)=>need(x.t,{ch:i}));
   mode=m;demo=true;cue=null;$('play').textContent=live?'Arrêter':'Jouer avec le groupe';$('listenall').textContent=live?'Écouter':'Arrêter';
   fol=new Follower({ev,checks:[...ck.values()].sort((a,b)=>a.t-b.t),from,end:song.end,bpm:bpmAt,rate:+opt.vit,wait,count:live?4:0,
-    fire:(e,dl,d)=>{if(e.pno){later(()=>{if(e.mi!=null)mi=e.mi;sound(e.n,e.v,d*1000);lum=Math.min(1,lum+e.v*.12);paintKeys()},dl*1000)}else if(!muted(e.who)){synth.play(e.prog,e.drum,e.n,e.v,ctx().currentTime+dl,Math.min(8,d),chan(e.who));if(e.drum&&e.n===36)lum=Math.min(1,lum+.08)}},
+    fire:(e,dl,d)=>{if(e.pno){later(()=>{if(e.mi!=null)mi=e.mi;sound(e.n,e.v,d*1000);lum=Math.min(1,lum+e.v*.12);paintKeys()},dl*1000)}else if(!muted(e.who)){synth.play(e.prog,e.drum,e.n,e.v,ctx().currentTime+dl,Math.min(8,d),chan(e.who,partOf(e)));if(e.drum&&e.n===36)lum=Math.min(1,lum+.08)}},
     onclick:dl=>live&&synth.play(0,true,37,.7,ctx().currentTime+dl,.1,band),
-    onhold:()=>live&&!muted('Batterie')&&synth.play(0,true,42,.2,ctx().currentTime,.1,chan('Batterie')),
+    onhold:()=>live&&!muted('Batterie')&&synth.play(0,true,42,.2,ctx().currentTime,.1,chan('Batterie','Batterie')),
     ontick:p=>tick(p),
     onend:()=>{const l=live;stop();over=true;at=flat.length-1;lum=1;clap();paint()}});
   const F=fol;F.timer=setInterval(()=>F.step(performance.now()),12);paint();
@@ -616,9 +623,14 @@ $('share').onclick=()=>{awake();link.host();$('code').textContent=link.code.repl
 $('join').onclick=()=>{const c=$('codei').value.replace(/\D/g,'');if(c.length!==6){$('lks').textContent='Le code comporte six chiffres.';return}link.join(c)};
 if(link.saved)$('codei').value=link.saved;
 /* pour le casque : tout ce dont l'affichage 3D a besoin */
+const NOEV=[];
 const api={colors:()=>colors(21,108).m,rev:()=>rev,isB,held:n=>held.has(n)||auto.has(n),name:n=>nm(n,flat[at]?.k||0),lastNote:()=>last,ctx,
   view:()=>({title:free?'Jeu libre':song.t,sec:free?'':over?'':flat[at].s,now:free?$('now').textContent:over?'Bravo':cname(flat[at].c,flat[at].k),hint:$('notes').textContent,next:!free&&!over&&flat[at+1]?[1,2,3].map(i=>flat[at+i]).filter(Boolean).map(y=>cname(y.c,y.k)):[],cue:cue==='wait'?"Le groupe t'attend":cue==null?'':$('cuet').textContent,dots:cue,mode,over,tempo:fol?Math.round(fol.speed):null,keys:hasKeys(),prop:!!mel.prop,frac:free||!flat.length?0:at/flat.length}),
   band:()=>toggle('band'),demo:()=>toggle('demo'),again:()=>jump(0),back:()=>jump(over?at:at-1),fwd:()=>jump(at+1),
+  /* pour les musiciens : notes, position dans le morceau, pupitres présents */
+  music:()=>fol?{playing:true,ev:fol.ev,from:fol.from,pos:fol.pos,held:fol.held&&fol.hold>.25,bpm:fol.speed}:{playing:false,ev:NOEV,from:0,pos:0,held:false,bpm:90},
+  cast:()=>{const c={Batterie:false,Basse:false,Guitare:false,Cordes:false};if(free)return c;const {real,gen}=players();for(const w of gen)c[w]=!muted(w);for(const k of real){const p=partOf({drum:k.drum,prog:k.prog,who:k.name});if(p&&!muted(k.name))c[p]=true}return c},
+  space:setSpace,
   song:d=>{const l=[...list().map(s=>s.id),'libre'],i=l.indexOf(free?'libre':song.id);pick(l[(i+d+l.length)%l.length])},stop:()=>{stop();paint()}};
 $('ar').onclick=async()=>{$('ar').disabled=true;$('lks').textContent='Ouverture de la réalité augmentée…';try{const {enter}=await import('./xr.js');await enter(api);$('lks').textContent=''}catch(e){console.warn(e);$('lks').textContent="La réalité augmentée n'a pas pu s'ouvrir. ("+(e.message||e.name)+')'}$('ar').disabled=false};
 navigator.xr?.isSessionSupported('immersive-ar').then(ok=>{if(ok){$('ar').hidden=false;$('onq').hidden=false;$('casque').open=true}}).catch(()=>{});

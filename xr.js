@@ -27,6 +27,13 @@ export async function enter(api){
   /* les mains cachent les couleurs, comme de vraies mains */
   const occ=new T.InstancedMesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({colorWrite:false}),120);occ.frustumCulled=false;occ.renderOrder=0;occ.count=0;sc.add(occ);
 
+  /* les musiciens, posés au sol autour du piano ; le meuble du piano les cache s'ils passent derrière */
+  rd.xr.setFoveation?.(.6);const CX=25.5*W,stage=new T.Group(),fur=new T.Mesh(new T.BoxGeometry(1.5,1.2,.46),new T.MeshBasicMaterial({colorWrite:false}));stage.matrixAutoUpdate=false;stage.visible=false;sc.add(stage);fur.renderOrder=-3;occ.renderOrder=-2;fur.position.set(CX,.6,FRONT-.17-.23);stage.add(fur);
+  const SPOT={Guitare:[CX-1.45,-.25],Basse:[CX-1.95,.75],Cordes:[CX+1.35,-.15],Batterie:[CX+2.2,1]},svm=mem('ap-mus')||{},spot=k=>svm.pos?.[k]||SPOT[k];let crewOn=svm.show!==false,crew=null,crewMsg='',edit=false,drag=null;
+  const place=()=>{if(!crew)return;const m={};stage.updateMatrixWorld(true);for(const k in SPOT){const [x,z]=spot(k),o=crew.F[k].g;o.position.set(x,0,z);o.rotation.y=Math.atan2(CX-x,.55-z);const p=new T.Vector3(x,1.1,z).applyMatrix4(stage.matrix);m[k]=[p.x,p.y,p.z]}if(crewOn&&step==='go')api.space(m)};
+  const crewLoad=async()=>{if(crew||crewMsg==='Les musiciens arrivent…')return;crewMsg='Les musiciens arrivent…';try{const {loadBand}=await import('./musiciens.js');crew=await loadBand(rd);sc.environment=crew.env;sc.environmentIntensity=.55;stage.add(crew.root);crewMsg='';place()}catch(e){console.warn(e);crewMsg="Les musiciens n'ont pas pu être chargés. Vérifie le Wi-Fi."}};
+  const crewSave=()=>{svm.show=crewOn;mem('ap-mus',svm);if(crewOn){crewLoad();place()}else api.space(null)};
+
   /* tableau */
   const PW=1240,PH=620,cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const g=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
   const pan=new T.Mesh(new T.PlaneGeometry(.66,.33),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));pan.renderOrder=4;sc.add(pan);
@@ -45,6 +52,10 @@ export async function enter(api){
       if(!v.keys)text('Avec une manette : pose sa pointe sur la touche, puis gâchette.',PW/2,356,32,'#e2bfb9','center',400);
       if(msg)text(msg,PW/2,430,34,'#ffc2ae','center',600);
       if(!A)btn(330,500,270,84,'Recommencer',()=>{step='a';pts=[];msg=''});btn(A?485:640,500,270,84,'Quitter',()=>ses.end());
+    }else if(edit){
+      text('Les musiciens',PW/2,84,46,'#fbf1e4','center');text(crewMsg||(crewOn?'Vise un musicien, pince et garde les doigts serrés pour le déplacer.':'Ils sont cachés. Le son du groupe continue.'),PW/2,156,32,'#e2bfb9','center',400);
+      if(crewOn)text('Pousse ou tire la main pour l\'éloigner ou le rapprocher.',PW/2,204,30,'#e2bfb9','center',400);
+      btn(60,270,550,96,crewOn?'Cacher les musiciens':'Montrer les musiciens',()=>{crewOn=!crewOn;crewSave()});btn(630,270,550,96,'Remettre à leur place',()=>{delete svm.pos;crewSave()});btn(345,430,550,96,'C\'est bon',()=>{edit=false;drag=null},1);
     }else if(fine){
       text('Ajuster le calage',PW/2,84,46,'#fbf1e4','center');text('Chaque appui déplace les couleurs de 2 millimètres.',PW/2,146,32,'#e2bfb9','center',400);
       const mv=(x,y,z)=>()=>{nud.position.x+=x;nud.position.y+=y;nud.position.z+=z;savePose()};
@@ -57,7 +68,7 @@ export async function enter(api){
       if(v.next.length){text('Ensuite',760,210,28,'#e2bfb9','left',400);v.next.forEach((n,i)=>text(n,760,268+i*(i?52:0)+(i?8:0),i?38:58,i?'#e2bfb9':'#fbf1e4','left',600,undefined,420))}
       if(v.cue){for(let i=0;i<4;i++){g.beginPath();g.arc(76+i*46,444,15,0,7);g.strokeStyle='#fbf1e4';g.lineWidth=4;g.stroke();const w=v.dots==='wait';if(w||v.dots===0||i>=v.dots){g.fillStyle=w?'#ff6a45':'#fbf1e4';g.fill()}}text(v.cue,272,456,34,'#fbf1e4','left',600)}
       else if(v.prop)text('En bleu : une idée de mélodie, pas l\'air de la chanson.',64,456,28,'#b3deff','left',400,undefined,900);
-      const on=v.mode;btn(36,506,330,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=382;for(const [t,f,w] of [['Écouter',()=>api.demo(),190],['Début',()=>api.again(),150],['‹ Accord',()=>api.back(),160],['Calage',()=>{fine=true},150],['Quitter',()=>ses.end(),160]]){btn(x,506,w,84,t,f);x+=w+6}
+      const on=v.mode;btn(36,506,300,84,on?'Arrêter':'Avec le groupe',on?()=>api.stop():()=>api.band(),1);let x=346;for(const [t,f,w] of [['Écouter',()=>api.demo(),180],['Début',()=>api.again(),134],['Musiciens',()=>{edit=true;if(crewOn)crewLoad()},206],['Calage',()=>{fine=true},156],['Quitter',()=>ses.end(),152]]){btn(x,506,w,84,t,f);x+=w+6}
       g.fillStyle='#ffffff22';g.fillRect(36,602,PW-72,6);g.fillStyle='#ff6a45';g.fillRect(36,602,(PW-72)*v.frac,6);
     }
     tex.needsUpdate=true}
@@ -81,10 +92,16 @@ export async function enter(api){
   const uvReg=uv=>regs.find(r=>{const x=uv.x*PW,y=(1-uv.y)*PH;return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h});
   const press=r=>{if(!r)return;r.f();sig=''};
   const aim=(fr,src)=>{const p=src.targetRaySpace&&fr.getPose(src.targetRaySpace,ref());if(!p)return null;M.fromArray(p.transform.matrix);ray.ray.origin.setFromMatrixPosition(M);ray.ray.direction.set(0,0,-1).transformDirection(M);return ray.intersectObject(pan,false)[0]||null};
-  ses.addEventListener('select',e=>{const h=aim(e.frame,e.inputSource),r=h&&uvReg(h.uv);if(r)return press(r);
+  const overKeys=h=>{if(!tip[h]||!kb.visible)return false;v3.copy(tip[h]).applyMatrix4(M.copy(kb.matrix).invert());return v3.y<.13&&v3.z>-.2&&v3.z<.25&&v3.x>-.1&&v3.x<1.35};
+  /* attraper un musicien : le plus proche du rayon */
+  const rayOf=(fr,src)=>{const p=src.targetRaySpace&&fr.getPose(src.targetRaySpace,ref());if(!p)return null;const m=new T.Matrix4().fromArray(p.transform.matrix);return{o:new T.Vector3().setFromMatrixPosition(m),d:new T.Vector3(0,0,-1).transformDirection(m)}};
+  ses.addEventListener('selectstart',e=>{if(!edit||!crewOn||!crew)return;const r=rayOf(e.frame,e.inputSource);if(!r||aim(e.frame,e.inputSource))return;let b=null;const c=new T.Vector3();for(const k in crew.F){const g=crew.F[k].g;if(!g.visible)continue;g.getWorldPosition(c);for(let y=.2;y<1.8;y+=.2){c.y=y;const s=c.clone().sub(r.o).dot(r.d);if(s<.3)continue;const q=r.o.clone().addScaledVector(r.d,s).distanceTo(c);if(q<.5&&(!b||q<b.q))b={k,q,s,off:null,src:e.inputSource,o0:r.o.clone(),d0:r.d.clone()}}}
+    if(b){crew.F[b.k].g.getWorldPosition(c);b.off=c.sub(r.o.clone().addScaledVector(r.d,b.s)).setY(0);drag=b}});
+  ses.addEventListener('selectend',e=>{if(drag&&drag.src===e.inputSource){drag=null;crewSave()}});
+  ses.addEventListener('select',e=>{if(e.inputSource.hand&&step==='go'&&overKeys(e.inputSource.handedness))return;const h=aim(e.frame,e.inputSource),r=h&&uvReg(h.uv);if(r)return press(r);
     if(step==='go'||api.view().keys&&e.inputSource.hand)return;
     if(e.inputSource.hand){if(e.inputSource.handedness==='left'&&tip.right)capture(tip.right)}else{const p=e.frame.getPose(e.inputSource.targetRaySpace,ref());if(p)capture(v3.copy(p.transform.position))}});
-  let seen=api.lastNote(),r0=-1,tk=0;
+  let seen=api.lastNote(),r0=-1,tk=0,t0=0,placed2=false;
   rd.setAnimationLoop((t,fr)=>{
     if(!fr)return;const vp=fr.getViewerPose(ref());
     if(!placed&&vp){placed=true;M.fromArray(vp.transform.matrix);const p=new T.Vector3().setFromMatrixPosition(M),f=new T.Vector3(0,0,-1).transformDirection(M);f.y=0;f.normalize();if(step!=='go'){pan.position.copy(p).addScaledVector(f,.75);pan.position.y=p.y-.05;pan.lookAt(p.x,pan.position.y,p.z)}}
@@ -96,19 +113,25 @@ export async function enter(api){
     occ.count=c;occ.instanceMatrix.needsUpdate=true;
     if(anchor&&step==='go'){const p=fr.getPose(anchor.a.anchorSpace,ref());if(p){kb.matrix.fromArray(p.transform.matrix);kb.matrixWorldNeedsUpdate=true;if(pan.parent!==nud||!kb.visible)setPanel()}}
     if(wantAnchor)mkAnchor(fr);
+    /* musiciens */
+    stage.visible=step==='go'&&kb.visible;if(stage.visible){stage.matrix.copy(kb.matrix);stage.matrix.elements[13]=0;stage.matrixWorldNeedsUpdate=true;if(crewOn&&!crew&&!crewMsg)crewLoad();
+      if(crew){if(!placed2||tk%90===0){place();placed2=true}const c=api.cast();crew.root.visible=crewOn;for(const k in c)crew.F[k].g.visible=crewOn&&c[k];
+        if(drag){const r=rayOf(fr,drag.src);if(r){const s=Math.max(.6,Math.min(7,drag.s+r.o.clone().sub(drag.o0).dot(drag.d0)*5)),p=r.o.clone().addScaledVector(r.d,s).add(drag.off).setY(0).applyMatrix4(stage.matrix.clone().invert());(svm.pos??={})[drag.k]=[p.x,p.z];place()}}
+        if(crewOn){const dt=Math.min(.05,(t-t0)/1000);let hd=null;if(vp){hd=new T.Vector3().copy(vp.transform.position);const L=api.ctx().listener,f=new T.Vector3(0,0,-1).transformDirection(new T.Matrix4().fromArray(vp.transform.matrix));if(L.positionX){L.positionX.value=hd.x;L.positionY.value=hd.y;L.positionZ.value=hd.z;L.forwardX.value=f.x;L.forwardY.value=f.y;L.forwardZ.value=f.z}hd.applyMatrix4(stage.matrix.clone().invert())}crew.update(dt,t/1000,api.music(),hd)}}}
+    t0=t;
     /* calage : la note jouée donne la touche, l'index donne l'endroit */
     const ln=api.lastNote();if(ln&&ln!==seen){seen=ln;if(step!=='go'){const X=new T.Vector3(1,0,0);if(vp)X.transformDirection(new T.Matrix4().fromArray(vp.transform.matrix));const p=['right','left'].map(h=>tip[h]).filter(Boolean).sort((a,b)=>(a.dot(X)-b.dot(X))*(ln.n<64?1:-1))[0];if(p)capture(p,ln.n);else msg='Je ne vois pas ta main. Pose les manettes et regarde ta main.'}}
     /* doigt sur le tableau, curseur */
     dot.visible=false;hot=null;pan.updateWorldMatrix(true,false);const inv=M.copy(pan.matrixWorld).invert().clone();
     for(const h of ['left','right'])if(tip[h]){v3.copy(tip[h]).applyMatrix4(inv);const uv={x:v3.x/.66+.5,y:v3.y/.33+.5},r=uvReg(uv);if(Math.abs(v3.z)<.035&&r)hot=r.id;if(!poke[h]&&v3.z<.008&&v3.z>-.04&&r){poke[h]=true;press(r)}else if(v3.z>.03||v3.z<-.08)poke[h]=false}
-    for(const s of ses.inputSources){const h=aim(fr,s);if(h){const r=uvReg(h.uv);if(r){hot=r.id;dot.visible=true;dot.position.copy(h.point);dot.quaternion.copy(pan.getWorldQuaternion(new T.Quaternion()))}}}
+    for(const s of ses.inputSources){if(s.hand&&step==='go'&&overKeys(s.handedness))continue;const h=aim(fr,s);if(h){const r=uvReg(h.uv);if(r){hot=r.id;dot.visible=true;dot.position.copy(h.point);dot.quaternion.copy(pan.getWorldQuaternion(new T.Quaternion()))}}}
     /* couleurs */
     if(api.rev()!==r0||step!=='go'&&tk%30===0||fine&&tk%30===0){r0=api.rev();const m=step==='go'?api.colors():new Map();let k=0;
       for(let n=21;n<=108;n++){const q=m.get(n),h=api.held(n),p=plates[n];p.visible=!!(q||h);if(p.visible)p.material=mats[h?'held':q.c];
         if(q&&q.c!=='gam'&&k<pool.length){const g2=pool[k++];g2.visible=true;g2.material=tagMat(api.name(n)+(q.x?' ×2':''),q.c);const first=q.c==='m0'||q.c==='chord';g2.scale.setScalar(first?1.2:q.c==='opt'?.85:.95);g2.position.set(keyX(n),isB(n)?.072:.036,FRONT-.15);g2.renderOrder=first?4:3}}
       for(;k<pool.length;k++)pool[k].visible=false}
-    if(tk++%4===0){const v=JSON.stringify([api.view(),step,fine,msg,hot]);if(v!==sig){sig=v;draw()}}
+    if(tk++%4===0){const v=JSON.stringify([api.view(),step,fine,msg,hot,edit,crewOn,crewMsg]);if(v!==sig){sig=v;draw()}}
     rd.render(sc,cam)});
-  const dbg=globalThis.__xr={kb,nud,pan,plates,pool,regs:()=>regs,step:()=>step,press:t=>press(regs.find(r=>r.id.startsWith(t))),scene:sc,rd,capture};
-  await new Promise(y=>ses.addEventListener('end',()=>{rd.setAnimationLoop(null);rd.dispose();globalThis.__xr=null;y()},{once:true}));
+  const dbg=globalThis.__xr={kb,nud,pan,plates,pool,regs:()=>regs,step:()=>step,press:t=>press(regs.find(r=>r.id.startsWith(t))),scene:sc,rd,capture,stage,crew:()=>crew,cam};
+  await new Promise(y=>ses.addEventListener('end',()=>{api.space(null);rd.setAnimationLoop(null);rd.dispose();globalThis.__xr=null;y()},{once:true}));
 }
